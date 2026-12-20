@@ -253,6 +253,9 @@ fun TaskContainerScope.registerAndroidBuildVariant(variant: String) {
         from("$repositoryRootDir/addon/build/output") {
             include("addons/${pluginConfig.pluginName}/**")
             include("addons/GMPShared/**")
+            // Android resources the export plugin copies into the Gradle build, e.g. the default
+            // notification icon. Without them, notifications that use the default icon crash.
+            include("assets/${pluginConfig.pluginName}/android/**")
         }
 
         from("$projectDir/build/outputs/aar") {

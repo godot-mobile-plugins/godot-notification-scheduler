@@ -9,6 +9,7 @@ import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
@@ -411,10 +412,8 @@ public class NotificationData {
 		PendingIntent pendingIntent = PendingIntent.getActivity(context, 0, notificationActionIntent,
 				PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-		Resources resources = context.getResources();
 		NotificationCompat.Builder notificationBuilder = new NotificationCompat.Builder(context, this.getChannelId())
-				.setSmallIcon(resources.getIdentifier(this.getSmallIconName(), ICON_RESOURCE_TYPE,
-						context.getPackageName()))
+				.setSmallIcon(resolveSmallIconId(context, this.getSmallIconName()))
 				.setContentTitle(this.getTitle())
 				.setContentText(this.getContent())
 				.setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -448,6 +447,33 @@ public class NotificationData {
 		}
 
 		return notificationBuilder.build();
+	}
+
+	/**
+	 * Resolves the notification's small icon. Android rejects a notification without a valid small icon,
+	 * which would crash the receiver, so a missing drawable falls back to the app's icon, and to a system
+	 * icon if the app has none.
+	 *
+	 * @param context Context used to resolve the package's resources
+	 * @param iconName name of the drawable resource (without file extension)
+	 * @return a non-zero drawable resource ID
+	 */
+	static int resolveSmallIconId(Context context, String iconName) {
+		int iconId = (iconName == null || iconName.isEmpty())
+				? 0
+				: context.getResources().getIdentifier(iconName, ICON_RESOURCE_TYPE, context.getPackageName());
+		if (iconId != 0) {
+			return iconId;
+		}
+
+		Log.e(LOG_TAG, "Small icon drawable '" + iconName + "' not found; using the app icon instead. Check that "
+				+ "the plugin's assets directory exists in the project when exporting.");
+		ApplicationInfo applicationInfo = context.getApplicationInfo();
+		if (applicationInfo != null && applicationInfo.icon != 0) {
+			return applicationInfo.icon;
+		}
+
+		return android.R.drawable.ic_popup_reminder;
 	}
 
 	/**

@@ -4,7 +4,10 @@
 
 package org.godotengine.plugin.notification.model;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.res.Resources;
 import android.os.Bundle;
 
 import org.godotengine.godot.Dictionary;
@@ -55,6 +58,7 @@ import static org.mockito.Mockito.when;
  *   <li>{@link NumericConversion} – {@code toInteger()} via public getters
  *   <li>{@link CustomDataBundle}  – {@code getCustomDataBundle()} type dispatch
  *   <li>{@link IntentPopulation}  – {@code populateIntent()} completeness
+ *   <li>{@link SmallIcon}         – {@code resolveSmallIconId()} lookup and fallbacks
  * </ul>
  */
 @ExtendWith(MockitoExtension.class)
@@ -694,6 +698,67 @@ class NotificationDataTest {
 			nd.populateIntent(intent);
 
 			verify(intent, never()).putExtra(eq(NotificationData.DATA_KEY_CUSTOM_DATA), any(Bundle.class));
+		}
+	}
+
+	// =========================================================================
+	// Small icon resolution
+	// =========================================================================
+
+	@Nested
+	@DisplayName("resolveSmallIconId()")
+	class SmallIcon {
+
+		private static final String PACKAGE_NAME = "com.example.game";
+		private static final int ICON_ID = 0x7f010001;
+		private static final int APP_ICON_ID = 0x7f020002;
+
+		private Context contextWithIcon(String iconName, int iconId, int appIconId) {
+			Context context = mock(Context.class);
+			Resources resources = mock(Resources.class);
+			lenient().when(context.getResources()).thenReturn(resources);
+			lenient().when(context.getPackageName()).thenReturn(PACKAGE_NAME);
+			lenient().when(resources.getIdentifier(iconName, "drawable", PACKAGE_NAME)).thenReturn(iconId);
+			ApplicationInfo applicationInfo = new ApplicationInfo();
+			applicationInfo.icon = appIconId;
+			lenient().when(context.getApplicationInfo()).thenReturn(applicationInfo);
+			return context;
+		}
+
+		@Test
+		@DisplayName("returns the named drawable when it exists")
+		void returnsNamedDrawable() {
+			Context context = contextWithIcon("ic_default_notification", ICON_ID, APP_ICON_ID);
+
+			assertEquals(ICON_ID, NotificationData.resolveSmallIconId(context, "ic_default_notification"));
+		}
+
+		@Test
+		@DisplayName("falls back to the app icon when the drawable is missing")
+		void fallsBackToAppIcon_whenDrawableMissing() {
+			Context context = contextWithIcon("ic_default_notification", 0, APP_ICON_ID);
+
+			assertEquals(APP_ICON_ID, NotificationData.resolveSmallIconId(context, "ic_default_notification"));
+		}
+
+		@Test
+		@DisplayName("falls back to the app icon when no icon name is given")
+		void fallsBackToAppIcon_whenNameEmpty() {
+			Context context = contextWithIcon("", 0, APP_ICON_ID);
+
+			assertAll("empty or missing icon name",
+					() -> assertEquals(APP_ICON_ID, NotificationData.resolveSmallIconId(context, "")),
+					() -> assertEquals(APP_ICON_ID, NotificationData.resolveSmallIconId(context, null))
+			);
+		}
+
+		@Test
+		@DisplayName("falls back to a system icon when the app has no icon either")
+		void fallsBackToSystemIcon_whenAppIconMissing() {
+			Context context = contextWithIcon("ic_default_notification", 0, 0);
+
+			assertEquals(android.R.drawable.ic_popup_reminder,
+					NotificationData.resolveSmallIconId(context, "ic_default_notification"));
 		}
 	}
 }
