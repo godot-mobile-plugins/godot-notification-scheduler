@@ -78,7 +78,7 @@ public class NotificationSchedulerPlugin extends GodotPlugin {
 	public static final String PREF_NAME = CLASS_NAME + "_prefs";
 	private static final String KEY_PENDING_DISMISSED = "pending_dismissed_ids";
 	private static final String KEY_SCHEDULED_NOTIFICATIONS = "scheduled_notifications";
-	private static final String DATA_KEY_FIRE_TIME = "fire_time_ms";
+	static final String DATA_KEY_FIRE_TIME = "fire_time_ms";
 
 	private static final int POST_NOTIFICATIONS_PERMISSION_REQUEST_CODE = 11803;
 	private static final int BATTERY_OPTIMIZATIONS_PERMISSION_REQUEST_CODE = 11804;
@@ -184,12 +184,9 @@ public class NotificationSchedulerPlugin extends GodotPlugin {
 			// Persist the notification data
 			saveScheduledNotification(activity, notificationData, fireTime);
 
-			// Schedule the alarm
-			if (notificationData.hasInterval()) {
-				scheduleRepeatingNotification(activity, notificationData, fireTime);
-			} else {
-				scheduleNotification(activity, notificationData, fireTime);
-			}
+			// Schedule the alarm. Repeating notifications are also scheduled as a single exact alarm;
+			// NotificationReceiver schedules each following occurrence when the previous one fires.
+			scheduleNotification(activity, notificationData, fireTime);
 		} else {
 			Log.e(LOG_TAG, "schedule(): invalid notification data object");
 			return Error.ERR_INVALID_DATA.toNativeValue();
@@ -657,7 +654,19 @@ public class NotificationSchedulerPlugin extends GodotPlugin {
 				}
 
 				if (data.hasInterval()) {
-					scheduleRepeatingNotification(context, data, fireTime);
+					long intervalMs = data.getInterval() * 1000L;
+					long now = System.currentTimeMillis();
+					// Resume on the original schedule: the first occurrence if it is still ahead,
+					// otherwise the next occurrence that is due after now.
+					long nextFireTime = (fireTime > now)
+							? fireTime
+							: calculateNextRepeatTime(fireTime, intervalMs, now);
+					if (nextFireTime < 0) {
+						Log.e(LOG_TAG, "Notification " + data.getId() + " has invalid interval " + data.getInterval()
+								+ "s. Not restoring.");
+						continue;
+					}
+					scheduleNotification(context, data, nextFireTime);
 				} else {
 					// Check if the time has already passed for a one-time notification
 					if (System.currentTimeMillis() > fireTime) {
@@ -706,11 +715,13 @@ public class NotificationSchedulerPlugin extends GodotPlugin {
 
 		Intent intent = new Intent(context, NotificationReceiver.class);
 		notificationData.populateIntent(intent);
+		// The receiver uses the scheduled time to calculate the next occurrence of a repeating notification
+		intent.putExtra(DATA_KEY_FIRE_TIME, fireTime);
 
 		// Check if notification channel exists
 		NotificationManager manager = context.getSystemService(NotificationManager.class);
 		String channelId = notificationData.getChannelId();
-		NotificationChannel channel = manager.getNotificationChannel(channelId);
+		NotificationChannel channel = (manager == null) ? null : manager.getNotificationChannel(channelId);
 		if (channel == null) {
 			Log.w(LOG_TAG, "scheduleNotification(): Channel '" + channelId + "' missing!");
 		} else {
@@ -719,6 +730,11 @@ public class NotificationSchedulerPlugin extends GodotPlugin {
 		}
 
 		AlarmManager alarmManager = (AlarmManager) context.getSystemService(ALARM_SERVICE);
+		if (alarmManager == null) {
+			Log.e(LOG_TAG, "scheduleNotification(): AlarmManager unavailable. Notification " + notificationId
+					+ " not scheduled.");
+			return;
+		}
 
 		PendingIntent pendingIntent = PendingIntent.getBroadcast(context, notificationId, intent,
 				PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -754,23 +770,44 @@ public class NotificationSchedulerPlugin extends GodotPlugin {
 		}
 	}
 
-	private static void scheduleRepeatingNotification(Context context, NotificationData notificationData,
-													long fireTime) {
-		int notificationId = notificationData.getId();
+	/**
+	 * Schedules the next occurrence of a repeating notification. Called by {@link NotificationReceiver} each time
+	 * an occurrence fires.
+	 *
+	 * <p>{@code AlarmManager.setRepeating()} is inexact on modern Android: the system may batch or shift its alarms,
+	 * and may deliver the first one after {@code interval} instead of {@code delay}. Instead, each occurrence is
+	 * scheduled as a single exact alarm, and the next one is calculated from the scheduled time of the previous
+	 * occurrence (not from when it was delivered), so delivery delays do not accumulate.
+	 *
+	 * @param firedTime scheduled time, in milliseconds since the epoch, of the occurrence that just fired
+	 */
+	static void scheduleNextRepeat(Context context, NotificationData notificationData, long firedTime) {
+		long intervalMs = notificationData.getInterval() * 1000L;
+		long nextFireTime = calculateNextRepeatTime(firedTime, intervalMs, System.currentTimeMillis());
+		if (nextFireTime < 0) {
+			Log.e(LOG_TAG, "scheduleNextRepeat(): notification " + notificationData.getId()
+					+ " has invalid interval " + notificationData.getInterval() + "s. Not rescheduling.");
+			return;
+		}
 
-		Intent intent = new Intent(context, NotificationReceiver.class);
-		notificationData.populateIntent(intent);
+		Log.i(LOG_TAG, String.format("Scheduling next occurrence of notification '%d' at %d (%ds interval).",
+				notificationData.getId(), nextFireTime, notificationData.getInterval()));
+		scheduleNotification(context, notificationData, nextFireTime);
+	}
 
-		AlarmManager alarmManager = (AlarmManager) context.getSystemService(ALARM_SERVICE);
-
-		int intervalSeconds = notificationData.getInterval();
-
-		alarmManager.setRepeating(AlarmManager.RTC_WAKEUP, fireTime, intervalSeconds * 1000L,
-				PendingIntent.getBroadcast(context, notificationId, intent,
-						PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-
-		Log.i(LOG_TAG, String.format("Scheduled notification '%d' to be delivered at %d with %ds interval.",
-				notificationId, fireTime, intervalSeconds));
+	/**
+	 * Returns the first time after {@code now} that is a whole number (at least one) of intervals after
+	 * {@code scheduledTime}, skipping occurrences that were missed, for example while the device was off.
+	 *
+	 * @return the next fire time in milliseconds since the epoch, or -1 if {@code intervalMs} is not positive
+	 */
+	static long calculateNextRepeatTime(long scheduledTime, long intervalMs, long now) {
+		if (intervalMs <= 0) {
+			return -1;
+		}
+		long elapsed = now - scheduledTime;
+		long intervalsToAdd = (elapsed < 0) ? 1 : (elapsed / intervalMs) + 1;
+		return scheduledTime + (intervalsToAdd * intervalMs);
 	}
 
 	private void cancelNotification(Activity activity, int notificationId) {
