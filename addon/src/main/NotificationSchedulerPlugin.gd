@@ -66,8 +66,13 @@ class AndroidExportPlugin extends EditorExportPlugin:
 	func _export_begin(_features: PackedStringArray, _is_debug: bool, path: String, _flags: int) -> void:
 		if _supports_platform(get_export_platform()):
 			if not DirAccess.dir_exists_absolute(PLUGIN_ASSETS_DIRECTORY):
-				GmpLogger.log_error("Error: %s's assets directory not found! \"%s\""
-						% [PLUGIN_NAME, PLUGIN_ASSETS_DIRECTORY])
+				# Without these assets the default notification icon is missing from the APK.
+				# Report it in the export log too, not only in the editor output.
+				var __message := ("%s's assets directory not found: \"%s\". Notifications that use the default icon"
+						+ " will be shown with the app icon instead. Reinstall the plugin from its release archive.") \
+						% [PLUGIN_NAME, PLUGIN_ASSETS_DIRECTORY]
+				GmpLogger.log_error(__message)
+				get_export_platform().add_message(EditorExportPlatform.EXPORT_MESSAGE_ERROR, PLUGIN_NAME, __message)
 			else:
 				# copy notification assets
 				_copy(PLUGIN_ASSETS_DIRECTORY, ANDROID_RES_DIRECTORY)

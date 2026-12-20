@@ -54,12 +54,41 @@ gradle.projectsEvaluated {
         finalizedBy(":addon:installIconsToDemo")
     }
 
+    // The export plugin copies these icons into the Android build. A plugin package without them
+    // builds and exports fine, but crashes when a notification that uses the default icon fires.
+    val requiredIcon = "ic_default_notification"
+    val pluginAssetsDir = "${project.extra["pluginDir"]}/android/assets/$pluginName/android"
+
     listOf(
         project(":android").tasks.named("buildAndroidDebug"),
         project(":android").tasks.named("buildAndroidRelease"),
     ).forEach { provider ->
         provider.configure {
             mustRunAfter(":addon:copyIcons")
+            doLast {
+                val icons = fileTree(pluginAssetsDir) { include("drawable-*/$requiredIcon.*") }.files
+                check(icons.isNotEmpty()) {
+                    "$requiredIcon was not packaged into $pluginAssetsDir"
+                }
+            }
+        }
+    }
+
+    listOf(
+        project(":android").tasks.named<Zip>("createAndroidArchive"),
+        rootProject.tasks.named<Zip>("createMultiArchive"),
+    ).forEach { provider ->
+        provider.configure {
+            val archive = archiveFile
+            doLast {
+                val icons =
+                    zipTree(archive)
+                        .matching { include("res/assets/$pluginName/android/drawable-*/$requiredIcon.*") }
+                        .files
+                check(icons.isNotEmpty()) {
+                    "$requiredIcon is missing from ${archive.get().asFile.name}"
+                }
+            }
         }
     }
 }
