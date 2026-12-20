@@ -3,21 +3,43 @@
 //
 
 #import "nsp_service.h"
-#import "godot_app_delegate.h"
 #import "notification_scheduler_plugin.h"
 #import <UserNotifications/UserNotifications.h>
+
+// Godot's application delegate class was renamed in Godot 4.8 (GDTApplicationDelegate -> GDTAppDelegate),
+// and its header was renamed with it (godot_app_delegate.h -> godot_app_delegate_apple_embedded.h).
+// To build against either version's headers and link into either version's engine, the class is
+// looked up by name at runtime instead of being referenced directly. Both versions declare the same
+// class method, which is described here so it can be called on the looked-up class.
+@protocol NSPGodotAppDelegate
++ (void)addService:(NSObject<UIApplicationDelegate, UIWindowSceneDelegate> *)service;
+@end
+
+static Class NSPGodotAppDelegateClass() {
+	Class delegateClass = NSClassFromString(@"GDTAppDelegate"); // Godot 4.8+
+	if (delegateClass == nil) {
+		delegateClass = NSClassFromString(@"GDTApplicationDelegate"); // Godot 4.7 and earlier
+	}
+	return delegateClass;
+}
 
 struct NSPServiceInitializer {
 	NSPServiceInitializer() {
 		// Skip Godot's application-delegate registration when running under XCTest.
 		// In the test environment, no Godot engine is running: registering with
-		// GDTApplicationDelegate is unnecessary and may crash because Godot's engine
+		// Godot's application delegate is unnecessary and may crash because Godot's engine
 		// singletons (ClassDB, ObjectDB) have not been initialised by Main::setup().
 		// NSPService is still accessible via +shared from test code as needed.
 		if (NSClassFromString(@"XCTestCase") != nil) {
 			return;
 		}
-		[GDTApplicationDelegate addService:[NSPService shared]];
+		Class delegateClass = NSPGodotAppDelegateClass();
+		if (delegateClass == nil || ![delegateClass respondsToSelector:@selector(addService:)]) {
+			NSLog(@"NSPService: ERROR: Godot application delegate class not found. Notification events will not be "
+				  @"received.");
+			return;
+		}
+		[(Class<NSPGodotAppDelegate>)delegateClass addService:[NSPService shared]];
 	}
 };
 static NSPServiceInitializer initializer;
