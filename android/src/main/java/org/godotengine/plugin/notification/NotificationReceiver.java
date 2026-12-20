@@ -59,8 +59,17 @@ public class NotificationReceiver extends BroadcastReceiver {
 				}
 			}
 
-			// Clean up storage for non-repeating notifications
-			if (!notificationData.hasInterval()) {
+			if (notificationData.hasInterval()) {
+				// Repeating notifications are scheduled one exact alarm at a time: schedule the next occurrence
+				// before posting this one, so that a failure to build the notification does not end the series.
+				// Alarms scheduled by earlier plugin versions do not carry the fire time; use the current time.
+				long now = System.currentTimeMillis();
+				long firedTime = intent.hasExtra(NotificationSchedulerPlugin.DATA_KEY_FIRE_TIME)
+						? intent.getLongExtra(NotificationSchedulerPlugin.DATA_KEY_FIRE_TIME, now)
+						: now;
+				NotificationSchedulerPlugin.scheduleNextRepeat(context, notificationData, firedTime);
+			} else {
+				// Clean up storage for non-repeating notifications
 				NotificationSchedulerPlugin.removeScheduledNotification(context, notificationData.getId());
 			}
 

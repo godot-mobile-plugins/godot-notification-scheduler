@@ -4,6 +4,7 @@
 
 package org.godotengine.plugin.notification;
 
+import android.app.AlarmManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -19,7 +20,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -52,8 +56,14 @@ import static org.mockito.Mockito.verifyNoInteractions;
  *   <li>Non-repeating intent – scheduled-notification entry is looked up and
  *       removed from SharedPreferences.
  *   <li>Repeating intent     – scheduled-notification entry is never touched
- *       (the removal is skipped for repeating / interval-based notifications).
+ *       (the removal is skipped for repeating / interval-based notifications),
+ *       and the next occurrence is scheduled as a single alarm one interval
+ *       after the scheduled time of the occurrence that fired.
  * </ol>
+ *
+ * <p>With {@code SDK_INT == 0}, scheduling takes the legacy
+ * {@code AlarmManager.set()} branch, which the tests verify on a mocked
+ * {@link AlarmManager}.
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("NotificationReceiver")
@@ -65,6 +75,8 @@ class NotificationReceiverTest {
 	private SharedPreferences        sharedPreferences;
 	@Mock
 	private SharedPreferences.Editor editor;
+	@Mock
+	private AlarmManager             alarmManager;
 
 	private NotificationReceiver receiver;
 
@@ -92,6 +104,7 @@ class NotificationReceiverTest {
 		lenient().when(sharedPreferences.contains(anyString())).thenReturn(true);
 		lenient().when(sharedPreferences.edit()).thenReturn(editor);
 		lenient().when(editor.remove(anyString())).thenReturn(editor);
+		lenient().when(context.getSystemService(Context.ALARM_SERVICE)).thenReturn(alarmManager);
 	}
 
 	// =========================================================================
@@ -177,6 +190,14 @@ class NotificationReceiverTest {
 			Intent intent = NotificationDataFixture.minimalIntent();
 			assertDoesNotThrow(() -> receiver.onReceive(context, intent));
 		}
+
+		@Test
+		@DisplayName("does not schedule another alarm")
+		void doesNotScheduleNextAlarm() {
+			receiver.onReceive(context, NotificationDataFixture.minimalIntent());
+
+			verify(alarmManager, never()).set(anyInt(), anyLong(), any());
+		}
 	}
 
 	// =========================================================================
@@ -228,6 +249,45 @@ class NotificationReceiverTest {
 		@Test
 		@DisplayName("does not throw even when notification object is null")
 		void doesNotThrow() {
+			assertDoesNotThrow(() -> receiver.onReceive(context, repeatingIntent()));
+		}
+
+		@Test
+		@DisplayName("schedules the next occurrence one interval after the scheduled fire time")
+		void schedulesNextOccurrence_fromScheduledFireTime() {
+			// The occurrence was scheduled for 5 seconds ago and delivered late:
+			// the next one must be based on the scheduled time, not on now.
+			long scheduledFireTime = System.currentTimeMillis() - 5_000L;
+			Intent intent = repeatingIntent();
+			lenient().when(intent.hasExtra(NotificationSchedulerPlugin.DATA_KEY_FIRE_TIME)).thenReturn(true);
+			lenient().when(intent.getLongExtra(eq(NotificationSchedulerPlugin.DATA_KEY_FIRE_TIME), anyLong()))
+					.thenReturn(scheduledFireTime);
+
+			receiver.onReceive(context, intent);
+
+			verify(alarmManager).set(eq(AlarmManager.RTC_WAKEUP),
+					eq(scheduledFireTime + (NotificationDataFixture.DEFAULT_INTERVAL * 1000L)), any());
+		}
+
+		@Test
+		@DisplayName("schedules the next occurrence when the intent has no fire time (older plugin versions)")
+		void schedulesNextOccurrence_withoutFireTimeExtra() {
+			long before = System.currentTimeMillis();
+
+			receiver.onReceive(context, repeatingIntent());
+
+			long intervalMs = NotificationDataFixture.DEFAULT_INTERVAL * 1000L;
+			verify(alarmManager).set(eq(AlarmManager.RTC_WAKEUP),
+					org.mockito.ArgumentMatchers.longThat(t -> t >= before + intervalMs
+							&& t <= System.currentTimeMillis() + intervalMs),
+					any());
+		}
+
+		@Test
+		@DisplayName("does not throw when AlarmManager is unavailable")
+		void doesNotThrow_whenAlarmManagerUnavailable() {
+			lenient().when(context.getSystemService(Context.ALARM_SERVICE)).thenReturn(null);
+
 			assertDoesNotThrow(() -> receiver.onReceive(context, repeatingIntent()));
 		}
 	}
