@@ -1,10 +1,13 @@
 //
-// © 2026-present https://github.com/cengiz-pz
+// © 2026-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 //
 
+import org.gradle.api.file.ArchiveOperations
+import org.gradle.api.file.FileSystemOperations
 import org.gradle.process.ExecOperations
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import javax.inject.Inject
 
 plugins {
     id("base-conventions")
@@ -28,9 +31,155 @@ val iosConfig = loadIosConfig()
 interface Injected {
     @get:Inject
     val execOps: ExecOperations
+
+    @get:Inject
+    val fsOps: FileSystemOperations
+
+    @get:Inject
+    val archiveOps: ArchiveOperations
 }
 
 val derivedDataDir = file("$projectDir/build/DerivedData")
+
+// -- Test-report helper functions ---------------------------------------------
+//
+// Reading results is iOS-specific and lives here. The SuiteResult/CoverageRow
+// types, the TEST RESULTS / CODE COVERAGE printers and failBuildIfTestsFailed()
+// are shared with Android in build-logic (TestReporting.kt).
+
+/**
+ * Parses per-suite test results from an xcresult bundle by running
+ * `xcrun xcresulttool get test-results tests`. Recursively walks the test-node
+ * tree to locate every "Test Suite" node and tallies its direct "Test Case"
+ * children by result. Returns an empty list when the command fails or produces
+ * no usable output.
+ */
+fun parseIosSuiteResults(
+    execOps: ExecOperations,
+    bundlePath: String,
+): List<SuiteResult> {
+    val out = java.io.ByteArrayOutputStream()
+    val execResult =
+        execOps.exec {
+            commandLine(
+                "xcrun",
+                "xcresulttool",
+                "get",
+                "test-results",
+                "tests",
+                "--path",
+                bundlePath,
+                "--format",
+                "json",
+            )
+            standardOutput = out
+            errorOutput = java.io.ByteArrayOutputStream()
+            isIgnoreExitValue = true
+        }
+    if (execResult.exitValue != 0) return emptyList()
+
+    return runCatching {
+        @Suppress("UNCHECKED_CAST")
+        val root =
+            groovy.json
+                .JsonSlurper()
+                .parseText(out.toString("UTF-8")) as Map<String, Any>
+
+        @Suppress("UNCHECKED_CAST")
+        val testNodes = root["testNodes"] as? List<Map<String, Any>> ?: return emptyList()
+
+        val suites = mutableListOf<SuiteResult>()
+
+        fun walk(nodes: List<Map<String, Any>>) {
+            for (node in nodes) {
+                val nodeType = node["nodeType"] as? String ?: ""
+
+                @Suppress("UNCHECKED_CAST")
+                val children = node["children"] as? List<Map<String, Any>> ?: emptyList()
+
+                if (nodeType == "Test Suite") {
+                    val testCases = children.filter { (it["nodeType"] as? String) == "Test Case" }
+                    if (testCases.isNotEmpty()) {
+                        // Strip package prefix to match the Android substringAfterLast('.') convention.
+                        val suiteName = (node["name"] as? String ?: "Unknown").substringAfterLast('.')
+                        var passed = 0
+                        var failed = 0
+                        var skipped = 0
+                        testCases.forEach { tc ->
+                            when ((tc["result"] as? String)?.lowercase()) {
+                                "passed" -> passed++
+
+                                "failed" -> failed++
+
+                                // xcresulttool uses "skipped" and "expected failure"
+                                "skipped", "expected failure" -> skipped++
+
+                                else -> passed++
+                            }
+                        }
+                        suites.add(
+                            SuiteResult(
+                                suiteName,
+                                passed + failed + skipped,
+                                passed,
+                                failed,
+                                skipped,
+                            ),
+                        )
+                    }
+                }
+
+                if (children.isNotEmpty()) walk(children)
+            }
+        }
+
+        walk(testNodes)
+        suites.sortedBy { it.name }
+    }.getOrDefault(emptyList())
+}
+
+/**
+ * Parses line-coverage data from an xcresult bundle using
+ * `xcrun xccov view --report --json`. Returns one [CoverageRow] per
+ * non-framework build target, sorted alphabetically. Returns an empty list
+ * when coverage data is unavailable (e.g. `-enableCodeCoverage YES` was not
+ * passed to xcodebuild).
+ */
+fun parseIosCoverage(
+    execOps: ExecOperations,
+    bundlePath: String,
+): List<CoverageRow> {
+    val out = java.io.ByteArrayOutputStream()
+    val execResult =
+        execOps.exec {
+            commandLine("xcrun", "xccov", "view", "--report", "--json", bundlePath)
+            standardOutput = out
+            errorOutput = java.io.ByteArrayOutputStream()
+            isIgnoreExitValue = true
+        }
+    if (execResult.exitValue != 0) return emptyList()
+
+    return runCatching {
+        @Suppress("UNCHECKED_CAST")
+        val root =
+            groovy.json
+                .JsonSlurper()
+                .parseText(out.toString("UTF-8")) as Map<String, Any>
+
+        @Suppress("UNCHECKED_CAST")
+        val targets = root["targets"] as? List<Map<String, Any>> ?: return emptyList()
+
+        targets
+            .mapNotNull { t ->
+                val name = t["name"] as? String ?: return@mapNotNull null
+                // Exclude precompiled Apple system frameworks — they carry no project source coverage.
+                if (name.endsWith(".framework")) return@mapNotNull null
+                val covered = (t["coveredLines"] as? Number)?.toLong() ?: 0L
+                val total = (t["executableLines"] as? Number)?.toLong() ?: 0L
+                CoverageRow(name, covered, total)
+            }.sortedBy { it.name }
+    }.getOrDefault(emptyList())
+}
 
 // -- Helpers -------------------------------------------------------------------
 
@@ -66,6 +215,7 @@ fun TaskContainerScope.registerIosBuildTask(
     val libDir = file("$projectDir/build/lib")
     val frameworkDir = file("$projectDir/build/framework")
 
+    val execOps = project.objects.newInstance<Injected>().execOps
     register<Exec>(name) {
         this.description = description
         group = "build"
@@ -73,6 +223,8 @@ fun TaskContainerScope.registerIosBuildTask(
         dependsOn(
             "validateSwiftVersion",
             "syncSwiftVersionToPbxproj",
+            "validatePlatformVersion",
+            "syncPlatformVersionToPbxproj",
             "validateGodotVersion",
             project(":addon").tasks.named("generateGDScript"),
             project(":addon").tasks.named("generateiOSConfig"),
@@ -88,8 +240,9 @@ fun TaskContainerScope.registerIosBuildTask(
         inputs.dir("$projectDir/src")
         inputs.files(fileTree("$rootDir/config"))
         inputs.files(fileTree("$projectDir/config"))
-        // Track swift_version as a build input - if it changes the task re-runs
+        // Track swift_version and platform_version as build inputs - if either changes the task re-runs
         inputs.property("swiftVersion", iosConfig.swiftVersion)
+        inputs.property("platformVersion", iosConfig.platformVersion)
 
         outputs.dir(libDir.resolve("$archiveName.xcarchive"))
 
@@ -100,6 +253,12 @@ fun TaskContainerScope.registerIosBuildTask(
                 throw GradleException(
                     "ERROR: 'swift_version' is not configured in ios/config/ios.properties.\n" +
                         "Please add it before building, e.g.:\n    swift_version=5.9",
+                )
+            }
+            if (iosConfig.platformVersion.isBlank()) {
+                throw GradleException(
+                    "ERROR: 'platform_version' is not configured in ios/config/ios.properties.\n" +
+                        "Please add it before building, e.g.:\n    platform_version=15.0",
                 )
             }
 
@@ -119,6 +278,7 @@ fun TaskContainerScope.registerIosBuildTask(
                     if (isDebug) add("GCC_PREPROCESSOR_DEFINITIONS=\$(inherited) DEBUG_ENABLED=1")
                     add("GODOT_DIR=$godotDir")
                     add("SWIFT_VERSION=${iosConfig.swiftVersion}")
+                    add("IPHONEOS_DEPLOYMENT_TARGET=${iosConfig.platformVersion}")
                 },
             )
         }
@@ -136,9 +296,6 @@ fun TaskContainerScope.registerIosBuildTask(
                     "Failed to rename ${builtLib.absolutePath} to ${renamedLib.absolutePath}",
                 )
             }
-
-            // Inject ExecOperations using your predefined Injected interface
-            val execOps = project.objects.newInstance<Injected>().execOps
 
             // -- Dynamically strip SPM dependency objects from the static library --
             //
@@ -244,6 +401,11 @@ fun TaskContainerScope.registerIosTestTask(
     register<Exec>(name) {
         this.description = description
         group = "verification"
+        // xcodebuild exits non-zero when tests fail; suppress the raw process
+        // error so printTestSummaryiOS can display the formatted table first
+        // and then throw a GradleException with a meaningful message —
+        // mirroring the ignoreFailures = true pattern used in the Android build.
+        isIgnoreExitValue = true
 
         dependsOn(
             "downloadGodotHeaders",
@@ -251,6 +413,8 @@ fun TaskContainerScope.registerIosTestTask(
             "validateGodotVersion",
             "validateSwiftVersion",
             "syncSwiftVersionToPbxproj",
+            "validatePlatformVersion",
+            "syncPlatformVersionToPbxproj",
             "resolveSPMDependencies",
             "bootiOSSimulator",
         )
@@ -259,13 +423,15 @@ fun TaskContainerScope.registerIosTestTask(
         val workspace = file("$projectDir/plugin.xcodeproj/project.xcworkspace")
         val testResultsDir = file("$projectDir/build/TestResults")
 
-        inputs.dir("$projectDir/src")
-        inputs.dir("$projectDir/test")
+        inputs.dir("$projectDir/src/main")
+        inputs.dir("$projectDir/src/test")
         outputs.dir(testResultsDir)
 
         onlyIf("iOS test scheme exists") {
             workspace.exists()
         }
+
+        val extraProps = project.extra
 
         doFirst {
             // Delete the existing result bundle to avoid xcodebuild errors
@@ -278,8 +444,8 @@ fun TaskContainerScope.registerIosTestTask(
 
             // Try pulling from Gradle extra properties first (set by bootiOSSimulator), then fallback to env
             val simulatorUdid =
-                if (project.extra.has("SIMULATOR_UDID")) {
-                    project.extra["SIMULATOR_UDID"] as String
+                if (extraProps.has("SIMULATOR_UDID")) {
+                    extraProps["SIMULATOR_UDID"] as String
                 } else {
                     System.getenv("SIMULATOR_UDID")?.takeIf { it.isNotBlank() }
                 }
@@ -310,6 +476,7 @@ fun TaskContainerScope.registerIosTestTask(
                 "YES",
                 "GODOT_DIR=$godotDir",
                 "SWIFT_VERSION=${iosConfig.swiftVersion}",
+                "IPHONEOS_DEPLOYMENT_TARGET=${iosConfig.platformVersion}",
             )
 
             // Set a timeout to prevent infinite hangs (30 minutes)
@@ -449,7 +616,7 @@ tasks {
         val expectedVersionString = "${godotConfig.godotVersion}-${godotConfig.godotReleaseType}"
         val filename = "godot-headers-$expectedVersionString.zip"
         val releaseUrl =
-            "https://github.com/godot-mobile-plugins/godot-headers/releases/download/" +
+            "https://github.com/godot-mobile-plugins/godot-ios-builds/releases/download/" +
                 "$expectedVersionString/$filename"
         val archiveFile = file("$godotDir.zip")
 
@@ -492,11 +659,14 @@ tasks {
         dest(archiveFile)
         overwrite(false)
 
+        val fsOps = objects.newInstance<Injected>().fsOps
+        val archiveOps = objects.newInstance<Injected>().archiveOps
+
         doLast {
             godotDirectory.mkdirs()
 
-            project.copy {
-                from(project.zipTree(archiveFile))
+            fsOps.copy {
+                from(archiveOps.zipTree(archiveFile))
                 includeEmptyDirs = false
                 into(godotDirectory)
             }
@@ -540,9 +710,12 @@ tasks {
         dest(archiveFile)
         overwrite(false)
 
+        val fsOps = objects.newInstance<Injected>().fsOps
+        val archiveOps = objects.newInstance<Injected>().archiveOps
+
         doLast {
-            project.copy {
-                from(project.zipTree(archiveFile))
+            fsOps.copy {
+                from(archiveOps.zipTree(archiveFile))
                 includeEmptyDirs = false
                 into(godotDirectory)
                 // Strip top-level wrapper directory so the result is always
@@ -855,6 +1028,26 @@ tasks {
         }
     }
 
+    register("validatePlatformVersion") {
+        description = "Fails the build with a clear error if platform_version is missing from ios.properties"
+        group = "verification"
+        // Always re-run: this is a fast guard step whose purpose is to catch
+        // misconfiguration before a slow Xcode build starts.
+        outputs.upToDateWhen { false }
+
+        // Track the value as an input so Gradle knows when it changes.
+        inputs.property("platformVersion", iosConfig.platformVersion)
+
+        doLast {
+            if (iosConfig.platformVersion.isBlank()) {
+                throw GradleException(
+                    "ERROR: 'platform_version' is not configured in ios/config/ios.properties.\n" +
+                        "Please add it before building, e.g.:\n    platform_version=15.0",
+                )
+            }
+        }
+    }
+
     register("syncSwiftVersionToPbxproj") {
         description = "Syncs SWIFT_VERSION from ios.properties into plugin.xcodeproj/project.pbxproj"
         group = "setup"
@@ -885,6 +1078,43 @@ tasks {
             pbxprojFile.writeText(updated)
 
             logger.lifecycle("Synced SWIFT_VERSION = {} into {}", iosConfig.swiftVersion, pbxprojFile.absolutePath)
+        }
+    }
+
+    register("syncPlatformVersionToPbxproj") {
+        description = "Syncs IPHONEOS_DEPLOYMENT_TARGET from ios.properties into plugin.xcodeproj/project.pbxproj"
+        group = "setup"
+
+        dependsOn("validatePlatformVersion")
+
+        val pbxprojFile = file("$projectDir/plugin.xcodeproj/project.pbxproj")
+
+        // Track platform_version as an input so the task re-runs when it changes.
+        inputs.property("platformVersion", iosConfig.platformVersion)
+
+        outputs.upToDateWhen {
+            pbxprojFile.exists() &&
+                pbxprojFile.readText().contains("IPHONEOS_DEPLOYMENT_TARGET = ${iosConfig.platformVersion};")
+        }
+
+        doLast {
+            if (iosConfig.platformVersion.isBlank()) {
+                throw GradleException("platform_version not set in ios/config/ios.properties")
+            }
+
+            val original = pbxprojFile.readText()
+            val updated =
+                original.replace(
+                    Regex("IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;"),
+                    "IPHONEOS_DEPLOYMENT_TARGET = ${iosConfig.platformVersion};",
+                )
+            pbxprojFile.writeText(updated)
+
+            logger.lifecycle(
+                "Synced IPHONEOS_DEPLOYMENT_TARGET = {} into {}",
+                iosConfig.platformVersion,
+                pbxprojFile.absolutePath,
+            )
         }
     }
 
@@ -1041,17 +1271,19 @@ tasks {
         inputs.dir(frameworkDir).optional(true)
         outputs.dir(destDir)
 
-        into("ios/plugins") {
+        into("ios/plugins/${pluginConfig.pluginName}") {
             from(frameworkDir) {
                 include("${pluginConfig.pluginName}.debug.xcframework/**")
                 include("${pluginConfig.pluginName}.release.xcframework/**")
+            }
+            from("$repositoryRootDir/addon/build/output/ios/plugins") {
+                include("*.gdip")
             }
         }
 
         from("$repositoryRootDir/addon/build/output") {
             include("addons/${pluginConfig.pluginName}/**")
             include("addons/GMPShared/**")
-            include("ios/plugins/*.gdip")
         }
     }
 
@@ -1090,6 +1322,10 @@ tasks {
             },
         )
 
+        // Deletes the new nested plugin framework directory
+        delete(file("$demoDir/ios/plugins/${pluginConfig.pluginName}"))
+
+        // Preserved to clean up the .gdip file or legacy artifacts
         delete(
             file("$demoDir/ios/plugins")
                 .listFiles()
@@ -1102,10 +1338,10 @@ tasks {
         group = "clean"
         description = "Cleans iOS build outputs"
 
-        val iosBuildDir = provider { project.file("$projectDir/build") }
+        val iosBuildDir = layout.projectDirectory.dir("build")
 
         doFirst {
-            val dir = iosBuildDir.get()
+            val dir = iosBuildDir.asFile
             if (dir.exists()) {
                 logger.lifecycle("Removing iOS build directory: ${dir.absolutePath}")
             } else {
@@ -1141,6 +1377,9 @@ tasks {
                 // and must not be included in the distributed plugin archive.
                 exclude("ios/framework/**")
             }
+            from("$repositoryRootDir/LICENSE") {
+                into("addons/${pluginConfig.pluginName}")
+            }
         }
 
         doLast { println("iOS zip archive created at: ${archiveFile.get().asFile.path}") }
@@ -1151,6 +1390,7 @@ tasks {
         group = "setup"
 
         val execOps = objects.newInstance<Injected>().execOps
+        val extraProps = project.extra
 
         doLast {
             val destName = iosConfig.testDestinationName
@@ -1211,7 +1451,7 @@ tasks {
             logger.lifecycle("SpringBoard ready. UUD: {}", udid)
 
             // Save UDID for the testiOS task to consume
-            project.extra.set("SIMULATOR_UDID", udid)
+            extraProps.set("SIMULATOR_UDID", udid)
         }
     }
 
@@ -1227,7 +1467,7 @@ tasks {
     )
 
     register("printTestSummaryiOS") {
-        description = "Prints a clean test summary (tests per suite + coverage) from the xcresult bundle"
+        description = "Runs iOS unit tests and prints a formatted summary to the console"
         group = "verification"
 
         val testResultsDir = file("$projectDir/build/TestResults")
@@ -1236,71 +1476,41 @@ tasks {
 
         doLast {
             if (!resultBundle.exists()) {
-                println("❌ No xcresult bundle found - testiOS may have been skipped.")
+                printTestResultsTable(
+                    emptyList(),
+                    emptyNotice =
+                        listOf(
+                            "No xcresult bundle found — testiOS may have been skipped.",
+                            "Expected location: ${resultBundle.absolutePath}",
+                        ),
+                )
                 return@doLast
             }
 
             val bundlePath = resultBundle.absolutePath
-            var reportScript =
-                """
-                BUNDLE="${'$'}(echo '$bundlePath')"
 
-                echo "📋 iOS Test Summary"
-                echo "═══════════════════════════════════════════════════════════════"
+            val suites = parseIosSuiteResults(execOps, bundlePath)
+            val coverageRows = parseIosCoverage(execOps, bundlePath)
 
-                JSON=${'$'}(xcrun xcresulttool get test-results summary \
-                    --path "${'$'}BUNDLE" --format json 2>/dev/null || echo '{}')
+            printTestResultsTable(
+                suites,
+                emptyNotice =
+                    listOf(
+                        "No test results found.",
+                        "Expected location: build/TestResults/testiOS.xcresult",
+                    ),
+            )
+            printCoverageTable(
+                nameHeader = "Target",
+                rows = coverageRows,
+                emptyNotice =
+                    listOf(
+                        "Coverage data not available.",
+                        "Ensure -enableCodeCoverage YES was passed to xcodebuild.",
+                    ),
+            )
 
-                echo "${'$'}JSON" | jq -r '
-                    (.passedTests + .failedTests + (.skippedTests // 0)) as ${'$'}total |
-                    (.passedTests * 100 / (if ${'$'}total > 0 then ${'$'}total else 1 end) | round) as ${'$'}rate |
-
-                    "Total Tests : \( ${'$'}total )",
-                    "Passed      : \(.passedTests)",
-                    "Failed      : \(.failedTests)",
-                    "Skipped     : \(.skippedTests // 0)",
-                    "Pass Rate   : \(if ${'$'}total > 0 then (${'$'}rate | tostring) + "%" else "N/A" end)",
-                    "",
-                    "Environment : \(.environmentDescription // "Unknown")",
-                    "Result      : \(.result // "Unknown")",
-                    "",
-                    "Configurations:",
-                    "---------------",
-                    (.devicesAndConfigurations[]? |
-                        "  • \(.device.deviceName) (\(.device.osVersion))" +
-                        " | Passed: \(.passedTests) | Failed: \(.failedTests)"
-                    )
-                ' 2>/dev/null || echo "⚠️  Could not parse test summary JSON"
-
-                echo ""
-                echo "📦 Test Suites"
-                echo "---------------"
-                xcrun xcresulttool get test-results tests \
-                    --path "${'$'}BUNDLE" --format json 2>/dev/null \
-                | jq -r '
-                    .testNodes[]? | .children[]? |
-                    "  \(.name): passed=\(.result)"
-                ' 2>/dev/null || echo "  (suite breakdown unavailable)"
-
-                echo ""
-                echo "🧪 Code Coverage"
-                echo "---------------"
-                xcrun xccov view --report --json "${'$'}BUNDLE" 2>/dev/null \
-                | jq -r '
-                    (.targets // [])[] |
-                    "  \(.name): \(.lineCoverage * 100 | round)% line coverage " +
-                    " (\(.coveredLines)/\(.executableLines) lines)"
-                ' 2>/dev/null || echo "  (coverage data unavailable - was -enableCodeCoverage YES set?)"
-                """.trimIndent()
-
-            execOps.exec {
-                commandLine(
-                    "sh",
-                    "-c",
-                    reportScript,
-                )
-                isIgnoreExitValue = true
-            }
+            failBuildIfTestsFailed(suites, dash = "—")
         }
     }
 
@@ -1331,4 +1541,22 @@ tasks {
         "Formats Swift source files in-place using swiftlint --fix",
         fix = true,
     )
+
+    register("checkiOSFormat") {
+        description = "Validates format in all source code"
+        group = "verification"
+        dependsOn(
+            project(":ios").tasks.named("checkObjCFormat"),
+            project(":ios").tasks.named("checkSwiftFormat"),
+        )
+    }
+
+    register("applyiOSFormat") {
+        description = "Formats all source code"
+        group = "formatting"
+        dependsOn(
+            project(":ios").tasks.named("formatObjCSource"),
+            project(":ios").tasks.named("formatSwiftSource"),
+        )
+    }
 }

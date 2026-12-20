@@ -1,14 +1,23 @@
 //
-// © 2024-present https://github.com/cengiz-pz
+// Copyright (c) 2024-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 //
+
+// Applied with apply(from = …), so build-logic types such as PluginConfig are not on this
+// script's classpath. Derive the plugin name the same way PluginConfig does, and read the
+// output directory that base-conventions puts on project.extra.
+val pluginName: String =
+    java.util.Properties()
+        .apply { rootProject.file("config/plugin.properties").inputStream().use { load(it) } }
+        .getProperty("pluginNodeName") + "Plugin"
+val outputDir = project.extra["outputDir"] as String
 
 tasks {
     register<Delete>("cleanIcons") {
-        delete("${project.extra["outputDir"]}/assets/${project.extra["pluginName"]}")
+        delete("$outputDir/assets/$pluginName")
     }
 
     register<Delete>("cleanDemoIcons") {
-        delete("../demo/assets/${project.extra["pluginName"]}")
+        delete("../demo/assets/$pluginName")
     }
 
     register<Copy>("copyIcons") {
@@ -16,15 +25,15 @@ tasks {
         dependsOn("cleanIcons")
 
         from("../android/assets")
-        into("${project.extra["outputDir"]}/assets/${project.extra["pluginName"]}/android")
+        into("$outputDir/assets/$pluginName/android")
     }
 
     register<Copy>("installIconsToDemo") {
         description = "Copies the notification icons to the plugin's assets directory"
         dependsOn("cleanIcons")
 
-        from("${project.extra["outputDir"]}/assets/${project.extra["pluginName"]}/android")
-        into("../demo/assets/${project.extra["pluginName"]}/android")
+        from("$outputDir/assets/$pluginName/android")
+        into("../demo/assets/$pluginName/android")
     }
 }
 

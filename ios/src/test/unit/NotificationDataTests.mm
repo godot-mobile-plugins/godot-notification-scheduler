@@ -24,9 +24,9 @@
 // Godot core types — transitively available via class_db.h
 #include "core/object/class_db.h"
 
+#import "Fixtures.h"
 #import "notification_data.h"
 #import "nsp_converter.h"
-#import "Fixtures.h"
 
 // ---------------------------------------------------------------------------
 // Internal helper — minimal Godot Dictionary for -initWithGodotDictionary: tests.
@@ -35,9 +35,9 @@
 static Dictionary makeMinimalGodotNotifDict(int notifId) {
 	Dictionary d;
 	d[String("notification_id")] = Variant(notifId);
-	d[String("channel_id")]      = Variant(String("test_channel"));
-	d[String("title")]           = Variant(String("Fixture Title"));
-	d[String("content")]         = Variant(String("Fixture Body"));
+	d[String("channel_id")] = Variant(String("test_channel"));
+	d[String("title")] = Variant(String("Fixture Title"));
+	d[String("content")] = Variant(String("Fixture Body"));
 	d[String("small_icon_name")] = Variant(String("ic_stat_notify"));
 	return d;
 }
@@ -52,56 +52,56 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 // ===========================================================================
 
 - (void)test_initWithNsDictionary_setsNotificationId {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects(sut.notificationId, NSPFixtureNotificationId);
 }
 
 - (void)test_initWithNsDictionary_setsChannelId {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects(sut.channelId, NSPFixtureChannelId);
 }
 
 - (void)test_initWithNsDictionary_setsTitle {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects(sut.title, NSPFixtureTitle);
 }
 
 - (void)test_initWithNsDictionary_setsContent {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects(sut.content, NSPFixtureContent);
 }
 
 - (void)test_initWithNsDictionary_setsDelay {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqual(sut.delay, NSPFixtureDelay);
 }
 
 - (void)test_initWithNsDictionary_setsInterval {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqual(sut.interval, NSPFixtureInterval);
 }
 
 - (void)test_initWithNsDictionary_setsBadgeCount {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqual(sut.badgeCount, NSPFixtureBadgeCount);
 }
 
 - (void)test_initWithNsDictionary_setsDeeplink {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects(sut.deeplink, NSPFixtureDeeplink);
 }
 
 - (void)test_initWithNsDictionary_setsSmallIconName {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects(sut.smallIconName, NSPFixtureSmallIconName);
 }
 
@@ -110,16 +110,16 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 // ===========================================================================
 
 - (void)test_initWithNsDictionary_setsCustomData {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures notificationWithCustomDataNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures notificationWithCustomDataNsDictionary]];
 	XCTAssertNotNil(sut.customData);
 	XCTAssertEqualObjects(sut.customData[@"campaign_id"], @"summer_sale");
-	XCTAssertEqualObjects(sut.customData[@"promo_code"],  @"SAVE20");
+	XCTAssertEqualObjects(sut.customData[@"promo_code"], @"SAVE20");
 }
 
 - (void)test_initWithNsDictionary_setsRestartApp_whenPresent {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures notificationWithRestartAppNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures notificationWithRestartAppNsDictionary]];
 	XCTAssertTrue(sut.restartApp);
 }
 
@@ -128,38 +128,38 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 // ===========================================================================
 
 - (void)test_initWithNsDictionary_delayDefaultsToZero_whenAbsent {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertEqual(sut.delay, 0);
 }
 
 - (void)test_initWithNsDictionary_intervalDefaultsToZero_whenAbsent {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertEqual(sut.interval, 0);
 }
 
 - (void)test_initWithNsDictionary_badgeCountDefaultsToZero_whenAbsent {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertEqual(sut.badgeCount, 0);
 }
 
 - (void)test_initWithNsDictionary_restartAppDefaultsToFalse_whenAbsent {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertFalse(sut.restartApp);
 }
 
 - (void)test_initWithNsDictionary_customDataIsNil_whenAbsent {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertNil(sut.customData);
 }
 
 - (void)test_initWithNsDictionary_deeplinkIsNil_whenAbsent {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertNil(sut.deeplink);
 }
 
@@ -168,91 +168,90 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 // ===========================================================================
 
 - (void)test_toNsDictionary_includesNotificationId {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects([sut toNsDictionary][@"notification_id"], NSPFixtureNotificationId);
 }
 
 - (void)test_toNsDictionary_includesChannelId {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects([sut toNsDictionary][@"channel_id"], NSPFixtureChannelId);
 }
 
 - (void)test_toNsDictionary_includesTitle {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects([sut toNsDictionary][@"title"], NSPFixtureTitle);
 }
 
 - (void)test_toNsDictionary_includesContent {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects([sut toNsDictionary][@"content"], NSPFixtureContent);
 }
 
 - (void)test_toNsDictionary_includesDelay_whenNonZero {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects([sut toNsDictionary][@"delay"], @(NSPFixtureDelay));
 }
 
 - (void)test_toNsDictionary_omitsDelay_whenZero {
 	// A zero delay has no meaning on iOS (it is treated as "now"); the impl
 	// omits it from the serialised dictionary to keep the payload minimal.
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertNil([sut toNsDictionary][@"delay"]);
 }
 
 - (void)test_toNsDictionary_includesInterval_whenNonZero {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects([sut toNsDictionary][@"interval"], @(NSPFixtureInterval));
 }
 
 - (void)test_toNsDictionary_omitsInterval_whenZero {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertNil([sut toNsDictionary][@"interval"]);
 }
 
 - (void)test_toNsDictionary_includesBadgeCount_whenNonZero {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects([sut toNsDictionary][@"badge_count"], @(NSPFixtureBadgeCount));
 }
 
 - (void)test_toNsDictionary_omitsBadgeCount_whenZero {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertNil([sut toNsDictionary][@"badge_count"]);
 }
 
 - (void)test_toNsDictionary_includesDeeplink_whenPresent {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures fullNotificationNsDictionary]];
 	XCTAssertEqualObjects([sut toNsDictionary][@"deeplink"], NSPFixtureDeeplink);
 }
 
 - (void)test_toNsDictionary_includesCustomData {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures notificationWithCustomDataNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures notificationWithCustomDataNsDictionary]];
 	NSDictionary *custom = [sut toNsDictionary][@"custom_data"];
 	XCTAssertNotNil(custom);
 	XCTAssertEqualObjects(custom[@"campaign_id"], @"summer_sale");
-	XCTAssertEqualObjects(custom[@"promo_code"],  @"SAVE20");
+	XCTAssertEqualObjects(custom[@"promo_code"], @"SAVE20");
 }
 
 - (void)test_toNsDictionary_fullRoundTrip_preservesEveryField {
-	NSDictionary *input   = [NSPTestFixtures fullNotificationNsDictionary];
+	NSDictionary *input = [NSPTestFixtures fullNotificationNsDictionary];
 	NotificationData *sut = [[NotificationData alloc] initWithNsDictionary:input];
-	NSDictionary *output  = [sut toNsDictionary];
+	NSDictionary *output = [sut toNsDictionary];
 
 	for (NSString *key in input) {
-		XCTAssertEqualObjects(output[key], input[key],
-				@"Round-trip mismatch for key '%@': expected %@ got %@",
-				key, input[key], output[key]);
+		XCTAssertEqualObjects(output[key], input[key], @"Round-trip mismatch for key '%@': expected %@ got %@", key,
+				input[key], output[key]);
 	}
 }
 
@@ -261,8 +260,8 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 // ===========================================================================
 
 - (void)test_getKey_hasNotificationKeyPrefixFormat {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	NSString *expected = [NSString stringWithFormat:@"NSPNotification_%@", NSPFixtureNotificationId];
 	XCTAssertEqualObjects(sut.getKey, expected);
 }
@@ -270,10 +269,7 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 - (void)test_getKey_usesStringFormOfId {
 	// Verifies the key is formed from the raw string ID stored in notificationId,
 	// not by converting notificationId's integer value back to a string.
-	NSDictionary *dict = @{
-		@"notification_id": @"007",
-		@"channel_id": @"c", @"title": @"T", @"content": @"B"
-	};
+	NSDictionary *dict = @{ @"notification_id" : @"007", @"channel_id" : @"c", @"title" : @"T", @"content" : @"B" };
 	NotificationData *sut = [[NotificationData alloc] initWithNsDictionary:dict];
 	XCTAssertEqualObjects(sut.getKey, @"NSPNotification_007");
 }
@@ -283,15 +279,15 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 // ===========================================================================
 
 - (void)test_getIdWithSequence_appendsDelimiterAndIndex {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	NSString *expected = [NSString stringWithFormat:@"%@_NSPseq_3", NSPFixtureNotificationId];
 	XCTAssertEqualObjects([sut getIdWithSequence:3], expected);
 }
 
 - (void)test_getIdWithSequence_atIndexZero_appendsZero {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	NSString *expected = [NSString stringWithFormat:@"%@_NSPseq_0", NSPFixtureNotificationId];
 	XCTAssertEqualObjects([sut getIdWithSequence:0], expected);
 }
@@ -299,8 +295,8 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 - (void)test_getIdWithSequence_atCount63_matchesScheduleRepeatingUpperBound {
 	// schedule_repeating_sequence schedules 64 items (indices 0–63); verify
 	// the last index is formatted correctly.
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	NSString *expected = [NSString stringWithFormat:@"%@_NSPseq_63", NSPFixtureNotificationId];
 	XCTAssertEqualObjects([sut getIdWithSequence:63], expected);
 }
@@ -310,8 +306,8 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 // ===========================================================================
 
 - (void)test_isSequenceOf_withMatchingSequenceIdentifier_returnsYES {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	NSString *seqId = [sut getIdWithSequence:5];
 	XCTAssertTrue([sut isSequenceOf:seqId]);
 }
@@ -319,26 +315,26 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 - (void)test_isSequenceOf_withBareMatchingId_returnsYES {
 	// A bare (non-sequenced) identifier that equals the notification's own ID
 	// must also be considered a match.
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertTrue([sut isSequenceOf:NSPFixtureNotificationId]);
 }
 
 - (void)test_isSequenceOf_withDifferentSequencedId_returnsNO {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertFalse([sut isSequenceOf:@"999_NSPseq_0"]);
 }
 
 - (void)test_isSequenceOf_withDifferentBareId_returnsNO {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertFalse([sut isSequenceOf:@"9999"]);
 }
 
 - (void)test_isSequenceOf_withEmptyString_returnsNO {
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertFalse([sut isSequenceOf:@""]);
 }
 
@@ -353,8 +349,8 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 - (void)test_toKey_classMethod_withFixtureId_matchesInstanceGetKey {
 	// +toKey: and -getKey must produce identical strings for the same base ID
 	// since the plugin uses both to locate cached data.
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	XCTAssertEqualObjects([NotificationData toKey:NSPFixtureNotificationId], sut.getKey);
 }
 
@@ -390,10 +386,10 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 - (void)test_stripSequence_roundTrip_strippedIdMatchesOriginalId {
 	// Stripping the sequenced form produced by getIdWithSequence: must give back
 	// the original notification ID so handle_completion can locate cached data.
-	NotificationData *sut = [[NotificationData alloc]
-			initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
+	NotificationData *sut =
+			[[NotificationData alloc] initWithNsDictionary:[NSPTestFixtures minimalNotificationNsDictionary]];
 	NSString *sequenced = [sut getIdWithSequence:7];
-	NSString *stripped  = [NotificationData stripSequence:sequenced];
+	NSString *stripped = [NotificationData stripSequence:sequenced];
 	XCTAssertEqualObjects(stripped, NSPFixtureNotificationId);
 }
 
@@ -407,8 +403,7 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 	Dictionary d = makeMinimalGodotNotifDict(1);
 	d[String("interval")] = Variant(30); // 0 < 30 < 60 → invalid; must become 0
 	NotificationData *sut = [[NotificationData alloc] initWithGodotDictionary:d];
-	XCTAssertEqual(sut.interval, 0,
-			@"Interval 1–59 must be coerced to 0 (iOS minimum repeating interval is 60 s)");
+	XCTAssertEqual(sut.interval, 0, @"Interval 1–59 must be coerced to 0 (iOS minimum repeating interval is 60 s)");
 }
 
 - (void)test_initWithGodotDictionary_intervalAtMinimum60_isPreserved {
@@ -461,7 +456,7 @@ static Dictionary makeMinimalGodotNotifDict(int notifId) {
 
 - (void)test_initWithGodotDictionary_populatesNotificationContentTitle {
 	Dictionary d = makeMinimalGodotNotifDict(10);
-	d[String("title")]   = Variant(String("My Alert Title"));
+	d[String("title")] = Variant(String("My Alert Title"));
 	d[String("content")] = Variant(String("My Alert Body"));
 	NotificationData *sut = [[NotificationData alloc] initWithGodotDictionary:d];
 

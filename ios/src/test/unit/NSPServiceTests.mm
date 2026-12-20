@@ -20,14 +20,14 @@
 // runtime.  Tests in this file cover only Foundation / UserNotifications behaviour.
 //
 
-#import <XCTest/XCTest.h>
 #import <UserNotifications/UserNotifications.h>
+#import <XCTest/XCTest.h>
 
 // C++ header inclusion required so PENDING_NOTIFICATION_KEY / PENDING_ACTION_KEY
 // (defined in notification_data.mm, declared extern in notification_data.h) resolve at link time.
 #include "core/object/class_db.h"
-#import "nsp_service.h"
 #import "notification_data.h"
+#import "nsp_service.h"
 
 // ---------------------------------------------------------------------------
 // Private category — exposes internal NSPService methods for unit testing.
@@ -43,11 +43,9 @@
 // ---------------------------------------------------------------------------
 @interface NSPService (NSPServiceTestsPrivate)
 
-- (void)queueNotificationResponseWithId:(NSString *)notificationId
-					   actionIdentifier:(NSString *)actionIdentifier;
+- (void)queueNotificationResponseWithId:(NSString *)notificationId actionIdentifier:(NSString *)actionIdentifier;
 
-- (void)handleNotificationResponseWithId:(NSString *)notificationId
-						actionIdentifier:(NSString *)actionIdentifier;
+- (void)handleNotificationResponseWithId:(NSString *)notificationId actionIdentifier:(NSString *)actionIdentifier;
 
 @end
 
@@ -110,13 +108,11 @@
 	//
 	// Here we verify the minimal guarantee that is safe in any context:
 	// the singleton must be non-nil so that callers can always reach the service.
-	XCTAssertNotNil([NSPService shared],
-			@"NSPService singleton must be reachable even when UNC is unavailable");
+	XCTAssertNotNil([NSPService shared], @"NSPService singleton must be reachable even when UNC is unavailable");
 }
 
 - (void)test_init_delegateConformsToUNUserNotificationCenterDelegate {
-	XCTAssertTrue([[NSPService shared]
-			conformsToProtocol:@protocol(UNUserNotificationCenterDelegate)]);
+	XCTAssertTrue([[NSPService shared] conformsToProtocol:@protocol(UNUserNotificationCenterDelegate)]);
 }
 
 // ===========================================================================
@@ -124,29 +120,23 @@
 // ===========================================================================
 
 - (void)test_queueNotificationResponse_savesNotificationIdToUserDefaults {
-	[[NSPService shared] queueNotificationResponseWithId:@"101"
-										actionIdentifier:UNNotificationDefaultActionIdentifier];
+	[[NSPService shared] queueNotificationResponseWithId:@"101" actionIdentifier:UNNotificationDefaultActionIdentifier];
 
-	NSString *saved = [[NSUserDefaults standardUserDefaults]
-			stringForKey:PENDING_NOTIFICATION_KEY];
+	NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:PENDING_NOTIFICATION_KEY];
 	XCTAssertEqualObjects(saved, @"101");
 }
 
 - (void)test_queueNotificationResponse_savesDefaultActionIdentifierToUserDefaults {
-	[[NSPService shared] queueNotificationResponseWithId:@"202"
-										actionIdentifier:UNNotificationDefaultActionIdentifier];
+	[[NSPService shared] queueNotificationResponseWithId:@"202" actionIdentifier:UNNotificationDefaultActionIdentifier];
 
-	NSString *action = [[NSUserDefaults standardUserDefaults]
-			stringForKey:PENDING_ACTION_KEY];
+	NSString *action = [[NSUserDefaults standardUserDefaults] stringForKey:PENDING_ACTION_KEY];
 	XCTAssertEqualObjects(action, UNNotificationDefaultActionIdentifier);
 }
 
 - (void)test_queueNotificationResponse_savesDismissActionIdentifier {
-	[[NSPService shared] queueNotificationResponseWithId:@"303"
-										actionIdentifier:UNNotificationDismissActionIdentifier];
+	[[NSPService shared] queueNotificationResponseWithId:@"303" actionIdentifier:UNNotificationDismissActionIdentifier];
 
-	NSString *action = [[NSUserDefaults standardUserDefaults]
-			stringForKey:PENDING_ACTION_KEY];
+	NSString *action = [[NSUserDefaults standardUserDefaults] stringForKey:PENDING_ACTION_KEY];
 	XCTAssertEqualObjects(action, UNNotificationDismissActionIdentifier);
 }
 
@@ -160,8 +150,7 @@
 
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 	XCTAssertEqualObjects([defaults stringForKey:PENDING_NOTIFICATION_KEY], @"second_id");
-	XCTAssertEqualObjects([defaults stringForKey:PENDING_ACTION_KEY],
-			UNNotificationDismissActionIdentifier);
+	XCTAssertEqualObjects([defaults stringForKey:PENDING_ACTION_KEY], UNNotificationDismissActionIdentifier);
 }
 
 - (void)test_queueNotificationResponse_bothKeysAreWrittenAtomically {
@@ -171,14 +160,14 @@
 										actionIdentifier:UNNotificationDefaultActionIdentifier];
 
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-	NSString *savedId        = [defaults stringForKey:PENDING_NOTIFICATION_KEY];
-	NSString *savedAction    = [defaults stringForKey:PENDING_ACTION_KEY];
+	NSString *savedId = [defaults stringForKey:PENDING_NOTIFICATION_KEY];
+	NSString *savedAction = [defaults stringForKey:PENDING_ACTION_KEY];
 
 	// Either both are present or both are absent — never just one.
 	BOOL bothPresent = (savedId != nil && savedAction != nil);
-	BOOL bothAbsent  = (savedId == nil && savedAction == nil);
-	XCTAssertTrue(bothPresent || bothAbsent,
-			@"PENDING_NOTIFICATION_KEY and PENDING_ACTION_KEY must always be set together");
+	BOOL bothAbsent = (savedId == nil && savedAction == nil);
+	XCTAssertTrue(
+			bothPresent || bothAbsent, @"PENDING_NOTIFICATION_KEY and PENDING_ACTION_KEY must always be set together");
 }
 
 // ===========================================================================
@@ -194,10 +183,9 @@
 	[[NSPService shared] handleNotificationResponseWithId:@"555"
 										 actionIdentifier:UNNotificationDefaultActionIdentifier];
 
-	NSString *queuedId = [[NSUserDefaults standardUserDefaults]
-			stringForKey:PENDING_NOTIFICATION_KEY];
-	XCTAssertEqualObjects(queuedId, @"555",
-			@"With no C++ singleton, the notification ID must be queued for deferred processing");
+	NSString *queuedId = [[NSUserDefaults standardUserDefaults] stringForKey:PENDING_NOTIFICATION_KEY];
+	XCTAssertEqualObjects(
+			queuedId, @"555", @"With no C++ singleton, the notification ID must be queued for deferred processing");
 }
 
 - (void)test_handleNotificationResponse_withNoSingleton_queuesDismissAction {
@@ -206,16 +194,14 @@
 
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 	XCTAssertEqualObjects([defaults stringForKey:PENDING_NOTIFICATION_KEY], @"666");
-	XCTAssertEqualObjects([defaults stringForKey:PENDING_ACTION_KEY],
-			UNNotificationDismissActionIdentifier);
+	XCTAssertEqualObjects([defaults stringForKey:PENDING_ACTION_KEY], UNNotificationDismissActionIdentifier);
 }
 
 - (void)test_handleNotificationResponse_queuedIdMatchesSuppliedId {
 	[[NSPService shared] handleNotificationResponseWithId:@"777"
 										 actionIdentifier:UNNotificationDefaultActionIdentifier];
 
-	NSString *queued = [[NSUserDefaults standardUserDefaults]
-			stringForKey:PENDING_NOTIFICATION_KEY];
+	NSString *queued = [[NSUserDefaults standardUserDefaults] stringForKey:PENDING_NOTIFICATION_KEY];
 	XCTAssertEqualObjects(queued, @"777");
 }
 
@@ -227,10 +213,9 @@
 	[[NSPService shared] handleNotificationResponseWithId:sequencedId
 										 actionIdentifier:UNNotificationDefaultActionIdentifier];
 
-	NSString *queued = [[NSUserDefaults standardUserDefaults]
-			stringForKey:PENDING_NOTIFICATION_KEY];
-	XCTAssertEqualObjects(queued, sequencedId,
-			@"The sequenced identifier must be stored verbatim; stripping is deferred");
+	NSString *queued = [[NSUserDefaults standardUserDefaults] stringForKey:PENDING_NOTIFICATION_KEY];
+	XCTAssertEqualObjects(
+			queued, sequencedId, @"The sequenced identifier must be stored verbatim; stripping is deferred");
 }
 
 // ===========================================================================

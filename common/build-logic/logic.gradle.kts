@@ -1,5 +1,5 @@
 //
-// © 2026-present https://github.com/cengiz-pz
+// © 2026-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 //
 
 // Compiles all convention plugins (precompiled script plugins) in
@@ -15,8 +15,9 @@
 plugins {
     `kotlin-dsl`
     `java-gradle-plugin`
-    alias(libs.plugins.kotlin.serialization)
+    kotlin("plugin.serialization") version embeddedKotlinVersion
 }
+
 
 java {
     toolchain {
@@ -56,13 +57,14 @@ dependencies {
     }
 }
 
-sourceSets {
-    main {
-        java.srcDirs("src/main/java")
-        resources.srcDirs("src/main/resources")
-    }
-}
-
+// All build-logic source files live in src/main/java (Kotlin files, .gradle.kts
+// precompiled script plugins, and data classes).  Declare only that directory so
+// that Gradle never fingerprints the non-existent src/main/kotlin as a task
+// input – a phantom input that can cause spurious stale-output detections.
+//
+// kotlin-dsl adds its own generated source roots (kotlin-dsl-plugins,
+// kotlin-dsl-accessors, kotlin-dsl-external-plugin-spec-builders) separately via
+// task configuration, so the srcDirs() call here does not affect them.
 kotlin.sourceSets.getByName("main") {
-    kotlin.srcDirs("src/main/kotlin", "src/main/java")
+    kotlin.srcDirs("src/main/java")
 }

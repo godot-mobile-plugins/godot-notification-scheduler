@@ -13,6 +13,15 @@
 
 <br>
 
+<table>
+	<tr>
+		<td width="99999" align="center">Development of this project is entirely funded by the community. <b><a href="https://github.com/sponsors/cengiz-pz">Consider donating to support!</a></b></td>
+	</tr>
+</table>
+
+<br>
+
+
 # <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-notification-scheduler/main/addon/src/main/icon.png" width="24"> Godot Notification Scheduler Plugin
 
 A unified GDScript interface for scheduling **local notifications** on **Android** and **iOS**.
@@ -285,7 +294,7 @@ There are 3 ways to install the `Notification Scheduler` plugin into your projec
 
 Developed by [Cengiz](https://github.com/cengiz-pz)
 
-Based on [Godot Mobile Plugin Template v7](https://github.com/godot-mobile-plugins/godot-plugin-template/tree/v7)
+Based on [Godot Mobile Plugin Template v9](https://github.com/godot-mobile-plugins/godot-plugin-template/tree/v9)
 
 Original repository: [Godot Notification Scheduler](https://github.com/godot-mobile-plugins/godot-notification-scheduler)
 

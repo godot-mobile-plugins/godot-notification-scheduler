@@ -1,5 +1,5 @@
 #
-# © 2024-present https://github.com/cengiz-pz
+# Copyright (c) 2024-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 #
 
 @tool
@@ -67,8 +67,11 @@ func initialize() -> void:
 			_plugin_singleton = Engine.get_singleton(PLUGIN_SINGLETON_NAME)
 			_connect_signals()
 			_plugin_singleton.initialize()
-		elif not OS.has_feature("editor_hint"):
-			GmpLogger.log_error("%s singleton not found!" % PLUGIN_SINGLETON_NAME)
+		elif OS.has_feature("editor_runtime"):
+			# Run from the Godot editor: the mobile plugin can't be present, so only warn
+			GmpLogger.log_warn("%s singleton not found on this platform!" % PLUGIN_SINGLETON_NAME)
+		elif not OS.has_feature("editor"):
+			GmpLogger.log_error("%s singleton not found on this platform!" % PLUGIN_SINGLETON_NAME)
 
 
 func create_notification_channel(a_notification_channel: NotificationChannel) -> Error:

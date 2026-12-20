@@ -1,11 +1,10 @@
 //
-// © 2026-present https://github.com/cengiz-pz
+// © 2026-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 //
 
 plugins {
     id("base-conventions")
     alias(libs.plugins.android.library) apply false
-    alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.undercouch.download) apply false
     alias(libs.plugins.openrewrite) apply false
     alias(libs.plugins.node) apply false
@@ -103,6 +102,9 @@ tasks {
                 // SPM dependency xcframeworks are resolved by Xcode at export time
                 // and must not be included in the distributed plugin archive.
                 exclude("ios/framework/**")
+            }
+            from("$repositoryRootDir/LICENSE") {
+                into("addons/${pluginConfig.pluginName}")
             }
         }
 
@@ -213,13 +215,16 @@ tasks {
 
         workingDir = file(repositoryRootDir)
 
+        val providerFactory = providers // Capture at configuration time
         doFirst {
             val shellcheckAvailable =
-                project
+                providerFactory
                     .exec {
                         commandLine("which", "shellcheck")
                         isIgnoreExitValue = true
-                    }.exitValue == 0
+                    }.result
+                    .get()
+                    .exitValue == 0
             if (!shellcheckAvailable) {
                 throw GradleException(
                     "shellcheck is not installed or not on PATH.\n" +
@@ -246,13 +251,16 @@ tasks {
 
         workingDir = file(repositoryRootDir)
 
+        val providerFactory = providers // Capture at configuration time
         doFirst {
             val shellcheckAvailable =
-                project
+                providerFactory
                     .exec {
                         commandLine("which", "shellcheck")
                         isIgnoreExitValue = true
-                    }.exitValue == 0
+                    }.result
+                    .get()
+                    .exitValue == 0
             if (!shellcheckAvailable) {
                 throw GradleException(
                     "shellcheck is not installed or not on PATH.\n" +
@@ -274,63 +282,177 @@ tasks {
             .map { it.absolutePath }
             .sorted()
 
-    fun checkRubocop(project: Project) {
+    fun checkRubocop(providers: ProviderFactory) {
         val rubocopAvailable =
-            project
+            providers
                 .exec {
                     commandLine("which", "rubocop")
                     isIgnoreExitValue = true
-                }.exitValue == 0
+                }.result
+                .get()
+                .exitValue == 0
         if (!rubocopAvailable) {
             throw GradleException("rubocop is not installed or not on PATH.")
         }
     }
 
-    register("checkRubyScriptFormat") {
+    register<Exec>("checkRubyScriptFormat") {
         description = "Checks Rubocop compliance of all Ruby scripts under script/"
         group = "verification"
+        workingDir = file(repositoryRootDir)
 
-        doLast {
-            checkRubocop(project)
+        val providerFactory = providers // Capture at configuration time
+        doFirst {
+            checkRubocop(providerFactory)
             if (rubySourceFiles.isEmpty()) {
                 throw GradleException("checkRubyScriptFormat: no *.rb files found.")
             }
-
-            project.exec {
-                workingDir = file(repositoryRootDir)
-                commandLine(
-                    listOf(
-                        "rubocop",
-                        "--config",
-                        "$repositoryRootDir/.github/config/.rubocop.yml",
-                    ) + rubySourceFiles,
-                )
-            }
+            commandLine(
+                listOf(
+                    "rubocop",
+                    "--config",
+                    "$repositoryRootDir/.github/config/.rubocop.yml",
+                ) + rubySourceFiles,
+            )
         }
     }
 
-    register("applyRubyScriptFormat") {
+    register<Exec>("applyRubyScriptFormat") {
         description = "Applies Rubocop suggested fixes to Ruby scripts under script/"
         group = "formatting"
+        workingDir = file(repositoryRootDir)
+        isIgnoreExitValue = true
 
-        doLast {
-            checkRubocop(project)
+        val providerFactory = providers // Capture at configuration time
+        doFirst {
+            checkRubocop(providerFactory)
             if (rubySourceFiles.isEmpty()) {
                 throw GradleException("applyRubyScriptFormat: no *.rb files found.")
             }
+            commandLine(
+                listOf(
+                    "rubocop",
+                    "--config",
+                    "$repositoryRootDir/.github/config/.rubocop.yml",
+                    "--autocorrect",
+                ) + rubySourceFiles,
+            )
+        }
+    }
 
-            project.exec {
-                workingDir = file(repositoryRootDir)
-                isIgnoreExitValue = true
-                commandLine(
-                    listOf(
-                        "rubocop",
-                        "--config",
-                        "$repositoryRootDir/.github/config/.rubocop.yml",
-                        "--autocorrect",
-                    ) + rubySourceFiles,
-                )
+    val yamlSourceFiles =
+        fileTree(repositoryRootDir) {
+            include("**/*.yml", "**/*.yaml")
+            exclude(
+                "**/node_modules/**",
+                "**/.git/**",
+                "**/build/**",
+                "**/.gradle/**",
+                "**/framework/**",
+                "**/demo/addons/**",
+            )
+        }.files.map { it.absolutePath }.sorted()
+
+    fun checkYamllint(providers: ProviderFactory) {
+        val yamllintAvailable =
+            providers
+                .exec {
+                    commandLine("which", "yamllint")
+                    isIgnoreExitValue = true
+                }.result
+                .get()
+                .exitValue == 0
+        if (!yamllintAvailable) {
+            throw GradleException("yamllint is not installed or not on PATH.")
+        }
+    }
+
+    fun checkYamlfix(providers: ProviderFactory) {
+        val yamlfixAvailable =
+            providers
+                .exec {
+                    commandLine("which", "yamlfix")
+                    isIgnoreExitValue = true
+                }.result
+                .get()
+                .exitValue == 0
+        if (!yamlfixAvailable) {
+            throw GradleException("yamlfix is not installed or not on PATH.")
+        }
+    }
+
+    fun checkActionlint(providers: ProviderFactory) {
+        val actionlintAvailable =
+            providers
+                .exec {
+                    commandLine("which", "actionlint")
+                    isIgnoreExitValue = true
+                }.result
+                .get()
+                .exitValue == 0
+        if (!actionlintAvailable) {
+            throw GradleException("actionlint is not installed or not on PATH.")
+        }
+    }
+
+    register<Exec>("checkYamllint") {
+        description = "Checks Yamllint (style) compliance of YAML files"
+        group = "verification"
+        workingDir = file(repositoryRootDir)
+
+        val providerFactory = providers // Capture at configuration time
+        doFirst {
+            checkYamllint(providerFactory)
+            if (yamlSourceFiles.isEmpty()) {
+                throw GradleException("checkYamllint: no *.yml or *.yaml files found.")
             }
+            commandLine(
+                listOf(
+                    "yamllint",
+                    "--config-file",
+                    "$repositoryRootDir/.github/config/.yamllint.yml",
+                ) + yamlSourceFiles,
+            )
+        }
+    }
+
+    register<Exec>("checkActionlint") {
+        description = "Checks Actionlint (syntax) compliance of YAML files"
+        group = "verification"
+        workingDir = file(repositoryRootDir)
+
+        val providerFactory = providers // Capture at configuration time
+        doFirst {
+            checkActionlint(providerFactory)
+            commandLine("actionlint")
+        }
+    }
+
+    register("checkYaml") {
+        description = "Checks Yamllint (style) and Actionlint (syntax) compliance of YAML files"
+        group = "verification"
+        dependsOn("checkYamllint", "checkActionlint")
+    }
+
+    register<Exec>("formatYaml") {
+        description = "Formats YAML files in-place using yamlfix"
+        group = "formatting"
+        workingDir = file(repositoryRootDir)
+        isIgnoreExitValue = true
+
+        val providerFactory = providers // Capture at configuration time
+        doFirst {
+            checkYamlfix(providerFactory)
+            if (yamlSourceFiles.isEmpty()) {
+                throw GradleException("formatYaml: no *.yml or *.yaml files found.")
+            }
+            commandLine(
+                listOf(
+                    "yamlfix",
+                    "--config-file",
+                    "$repositoryRootDir/.github/config/.yamlfix.toml",
+                ) + yamlSourceFiles,
+            )
         }
     }
 
@@ -348,6 +470,7 @@ tasks {
             "checkBashScriptFormat",
             "checkRubyScriptFormat",
             "checkEditorConfig",
+            "checkYaml",
         )
     }
 
@@ -364,6 +487,7 @@ tasks {
             "formatKtsSource",
             "applyBashScriptFormat",
             "applyRubyScriptFormat",
+            "formatYaml",
         )
     }
 }
