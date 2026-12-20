@@ -23,8 +23,8 @@
 // Godot core — Dictionary and related types available transitively
 #include "core/object/class_db.h"
 
-#import "channel_data.h"
 #import "Fixtures.h"
+#import "channel_data.h"
 
 // ---------------------------------------------------------------------------
 // File-local helpers
@@ -33,7 +33,7 @@
 /// Returns a minimal Godot Dictionary containing only the two required keys.
 static Dictionary makeMinimalChannelDict(void) {
 	Dictionary d;
-	d[CHANNEL_ID_PROPERTY]   = Variant(String([NSPFixtureChannelId UTF8String]));
+	d[CHANNEL_ID_PROPERTY] = Variant(String([NSPFixtureChannelId UTF8String]));
 	d[CHANNEL_NAME_PROPERTY] = Variant(String([NSPFixtureChannelName UTF8String]));
 	return d;
 }
@@ -41,8 +41,7 @@ static Dictionary makeMinimalChannelDict(void) {
 /// Returns a fully populated Godot Dictionary with all four channel fields.
 static Dictionary makeFullChannelDict(void) {
 	Dictionary d = makeMinimalChannelDict();
-	d[CHANNEL_DESCRIPTION_PROPERTY] =
-			Variant(String([NSPFixtureChannelDescription UTF8String]));
+	d[CHANNEL_DESCRIPTION_PROPERTY] = Variant(String([NSPFixtureChannelDescription UTF8String]));
 	d[CHANNEL_IMPORTANCE_PROPERTY] = Variant((int)NSPFixtureChannelImportance);
 	return d;
 }
@@ -70,7 +69,7 @@ static Dictionary makeFullChannelDict(void) {
 
 - (void)test_initWithDictionary_withDifferentChannelId_setsCorrectChannelId {
 	Dictionary d;
-	d[CHANNEL_ID_PROPERTY]   = Variant(String("promo_alerts"));
+	d[CHANNEL_ID_PROPERTY] = Variant(String("promo_alerts"));
 	d[CHANNEL_NAME_PROPERTY] = Variant(String("Promo Alerts"));
 
 	ChannelData *sut = [[ChannelData alloc] initWithDictionary:d];
@@ -83,8 +82,7 @@ static Dictionary makeFullChannelDict(void) {
 
 - (void)test_initWithDictionary_withDescription_setsChannelDescription {
 	Dictionary d = makeMinimalChannelDict();
-	d[CHANNEL_DESCRIPTION_PROPERTY] =
-			Variant(String([NSPFixtureChannelDescription UTF8String]));
+	d[CHANNEL_DESCRIPTION_PROPERTY] = Variant(String([NSPFixtureChannelDescription UTF8String]));
 
 	ChannelData *sut = [[ChannelData alloc] initWithDictionary:d];
 	XCTAssertEqualObjects(sut.channelDescription, NSPFixtureChannelDescription);
@@ -155,8 +153,8 @@ static Dictionary makeFullChannelDict(void) {
 - (void)test_initWithDictionary_withAllFields_setsAllFourProperties {
 	ChannelData *sut = [[ChannelData alloc] initWithDictionary:makeFullChannelDict()];
 
-	XCTAssertEqualObjects(sut.channelId,          NSPFixtureChannelId);
-	XCTAssertEqualObjects(sut.channelName,        NSPFixtureChannelName);
+	XCTAssertEqualObjects(sut.channelId, NSPFixtureChannelId);
+	XCTAssertEqualObjects(sut.channelName, NSPFixtureChannelName);
 	XCTAssertEqualObjects(sut.channelDescription, NSPFixtureChannelDescription);
 	XCTAssertEqual(sut.channelImportance, NSPFixtureChannelImportance);
 }
@@ -164,7 +162,7 @@ static Dictionary makeFullChannelDict(void) {
 - (void)test_initWithDictionary_withAllFields_channelIdAndNameMatchFixture {
 	// Double-check that required fields are not overwritten when optionals are present.
 	ChannelData *sut = [[ChannelData alloc] initWithDictionary:makeFullChannelDict()];
-	XCTAssertEqualObjects(sut.channelId,   NSPFixtureChannelId);
+	XCTAssertEqualObjects(sut.channelId, NSPFixtureChannelId);
 	XCTAssertEqualObjects(sut.channelName, NSPFixtureChannelName);
 }
 
@@ -176,7 +174,7 @@ static Dictionary makeFullChannelDict(void) {
 	// Guard against any accidental rename of the property key at the source level.
 	// CHANNEL_ID_PROPERTY is defined in channel_data.mm and declared extern in channel_data.h.
 	Dictionary d;
-	d[CHANNEL_ID_PROPERTY]   = Variant(String("identity_check"));
+	d[CHANNEL_ID_PROPERTY] = Variant(String("identity_check"));
 	d[CHANNEL_NAME_PROPERTY] = Variant(String("Name"));
 
 	ChannelData *sut = [[ChannelData alloc] initWithDictionary:d];
@@ -185,7 +183,7 @@ static Dictionary makeFullChannelDict(void) {
 
 - (void)test_channelNameProperty_constantMatchesExpectedString {
 	Dictionary d;
-	d[CHANNEL_ID_PROPERTY]   = Variant(String("id"));
+	d[CHANNEL_ID_PROPERTY] = Variant(String("id"));
 	d[CHANNEL_NAME_PROPERTY] = Variant(String("Identity Name Check"));
 
 	ChannelData *sut = [[ChannelData alloc] initWithDictionary:d];

@@ -177,8 +177,8 @@
 	Dictionary outer;
 	outer[String("nested")] = Variant(nested);
 
-	NSDictionary *result        = [NSPConverter toNsDictionary:outer];
-	NSDictionary *nestedResult  = result[@"nested"];
+	NSDictionary *result = [NSPConverter toNsDictionary:outer];
+	NSDictionary *nestedResult = result[@"nested"];
 
 	XCTAssertNotNil(nestedResult);
 	XCTAssertEqualObjects(nestedResult[@"inner_key"], @"inner_value");
@@ -203,8 +203,8 @@
 	// NSDictionary requires NSString keys. Integer Godot keys are explicitly
 	// skipped in toNsDictionary — only the string-keyed entry survives.
 	Dictionary dict;
-	dict[Variant(42)]            = Variant(String("should_be_skipped"));
-	dict[String("valid_key")]    = Variant(String("should_be_included"));
+	dict[Variant(42)] = Variant(String("should_be_skipped"));
+	dict[String("valid_key")] = Variant(String("should_be_included"));
 
 	NSDictionary *result = [NSPConverter toNsDictionary:dict];
 
@@ -214,17 +214,17 @@
 
 - (void)test_toNsDictionary_withMixedValueTypes_mapsAll {
 	Dictionary dict;
-	dict[String("str")]   = Variant(String("hello"));
-	dict[String("num")]   = Variant(7);
-	dict[String("flag")]  = Variant(true);
+	dict[String("str")] = Variant(String("hello"));
+	dict[String("num")] = Variant(7);
+	dict[String("flag")] = Variant(true);
 	dict[String("score")] = Variant((float)9.5);
 
 	NSDictionary *result = [NSPConverter toNsDictionary:dict];
 
-	XCTAssertEqualObjects(result[@"str"],                         @"hello");
-	XCTAssertEqual([result[@"num"] intValue],                     7);
+	XCTAssertEqualObjects(result[@"str"], @"hello");
+	XCTAssertEqual([result[@"num"] intValue], 7);
 	XCTAssertTrue([result[@"flag"] boolValue]);
-	XCTAssertEqualWithAccuracy([result[@"score"] doubleValue],    9.5, 0.01);
+	XCTAssertEqualWithAccuracy([result[@"score"] doubleValue], 9.5, 0.01);
 }
 
 // ===========================================================================
@@ -233,20 +233,20 @@
 
 - (void)test_toGodotString_withNilNSString_returnsEmptyGodotString {
 	// The implementation guards nil with an early return of String().
-	String result  = [NSPConverter toGodotString:nil];
+	String result = [NSPConverter toGodotString:nil];
 	NSString *back = [NSPConverter toNsString:result];
 	XCTAssertEqualObjects(back, @"");
 }
 
 - (void)test_toGodotString_withASCIIInput_roundTripsToSameNSString {
-	NSString *input  = @"hello godot";
-	NSString *back   = [NSPConverter toNsString:[NSPConverter toGodotString:input]];
+	NSString *input = @"hello godot";
+	NSString *back = [NSPConverter toNsString:[NSPConverter toGodotString:input]];
 	XCTAssertEqualObjects(back, input);
 }
 
 - (void)test_toGodotString_withUnicodeInput_preservesCharacters {
-	NSString *input  = @"日本語テスト";
-	NSString *back   = [NSPConverter toNsString:[NSPConverter toGodotString:input]];
+	NSString *input = @"日本語テスト";
+	NSString *back = [NSPConverter toNsString:[NSPConverter toGodotString:input]];
 	XCTAssertEqualObjects(back, input);
 }
 
@@ -257,7 +257,7 @@
 
 - (void)test_toGodotString_withSpecialChars_roundTripsIntact {
 	NSString *input = @"key=value&other=<escaped>";
-	NSString *back  = [NSPConverter toNsString:[NSPConverter toGodotString:input]];
+	NSString *back = [NSPConverter toNsString:[NSPConverter toGodotString:input]];
 	XCTAssertEqualObjects(back, input);
 }
 
@@ -266,35 +266,35 @@
 // ===========================================================================
 
 - (void)test_toGodotDictionary_withStringValues_roundTripsCorrectly {
-	NSDictionary *input = @{ @"name": @"Alice", @"city": @"London" };
-	NSDictionary *back  = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
+	NSDictionary *input = @{ @"name" : @"Alice", @"city" : @"London" };
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
 
 	XCTAssertEqualObjects(back[@"name"], @"Alice");
 	XCTAssertEqualObjects(back[@"city"], @"London");
 }
 
 - (void)test_toGodotDictionary_withIntNSNumber_roundTripsCorrectly {
-	NSDictionary *input = @{ @"count": @(42) };
-	NSDictionary *back  = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
+	NSDictionary *input = @{ @"count" : @(42) };
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
 	XCTAssertEqual([back[@"count"] intValue], 42);
 }
 
 - (void)test_toGodotDictionary_withDoubleNSNumber_roundTripsApproximately {
-	NSDictionary *input = @{ @"ratio": @(1.5) };
-	NSDictionary *back  = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
+	NSDictionary *input = @{ @"ratio" : @(1.5) };
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
 	XCTAssertEqualWithAccuracy([back[@"ratio"] doubleValue], 1.5, 0.001);
 }
 
 - (void)test_toGodotDictionary_withBoolNSNumberYES_roundTripsAsTrue {
-	NSDictionary *input = @{ @"flag": @(YES) };
-	NSDictionary *back  = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
+	NSDictionary *input = @{ @"flag" : @(YES) };
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
 	// BOOL NSNumbers are decoded to int in toGodotDictionary; check truthy.
 	XCTAssertTrue([back[@"flag"] boolValue]);
 }
 
 - (void)test_toGodotDictionary_withNestedNSDictionary_roundTripsNestedContent {
-	NSDictionary *input = @{ @"meta": @{ @"version": @"2.0", @"build": @(3) } };
-	NSDictionary *back  = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
+	NSDictionary *input = @{ @"meta" : @{ @"version" : @"2.0", @"build" : @(3) } };
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
 
 	NSDictionary *metaBack = back[@"meta"];
 	XCTAssertNotNil(metaBack);
@@ -310,14 +310,14 @@
 - (void)test_toGodotDictionary_withCustomDataPayload_roundTripsFullPayload {
 	// Mirrors the custom_data field used in notification scheduling.
 	NSDictionary *input = @{
-		@"campaign_id": @"summer_sale",
-		@"promo_code":  @"SAVE20",
-		@"version":     @(7),
+		@"campaign_id" : @"summer_sale",
+		@"promo_code" : @"SAVE20",
+		@"version" : @(7),
 	};
 	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter toGodotDictionary:input]];
 
 	XCTAssertEqualObjects(back[@"campaign_id"], @"summer_sale");
-	XCTAssertEqualObjects(back[@"promo_code"],  @"SAVE20");
+	XCTAssertEqualObjects(back[@"promo_code"], @"SAVE20");
 	XCTAssertEqual([back[@"version"] intValue], 7);
 }
 
@@ -331,80 +331,71 @@
 }
 
 - (void)test_nsUrlToGodotDictionary_withSimpleHttpsUrl_extractsSchemeAndHost {
-	NSURL *url         = [NSURL URLWithString:@"https://example.com/path"];
-	NSDictionary *back =
-			[NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
+	NSURL *url = [NSURL URLWithString:@"https://example.com/path"];
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
 
 	XCTAssertEqualObjects(back[@"scheme"], @"https");
-	XCTAssertEqualObjects(back[@"host"],   @"example.com");
+	XCTAssertEqualObjects(back[@"host"], @"example.com");
 }
 
 - (void)test_nsUrlToGodotDictionary_withFullUrl_extractsAllComponents {
-	NSURL *url = [NSURL URLWithString:
-			@"https://user:pass@api.example.com:8080/v1/items?sort=asc#section2"];
-	NSDictionary *back =
-			[NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
+	NSURL *url = [NSURL URLWithString:@"https://user:pass@api.example.com:8080/v1/items?sort=asc#section2"];
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
 
-	XCTAssertEqualObjects(back[@"scheme"],   @"https");
-	XCTAssertEqualObjects(back[@"user"],     @"user");
+	XCTAssertEqualObjects(back[@"scheme"], @"https");
+	XCTAssertEqualObjects(back[@"user"], @"user");
 	XCTAssertEqualObjects(back[@"password"], @"pass");
-	XCTAssertEqualObjects(back[@"host"],     @"api.example.com");
+	XCTAssertEqualObjects(back[@"host"], @"api.example.com");
 	XCTAssertEqual([back[@"port"] intValue], 8080);
-	XCTAssertEqualObjects(back[@"query"],    @"sort=asc");
+	XCTAssertEqualObjects(back[@"query"], @"sort=asc");
 	XCTAssertEqualObjects(back[@"fragment"], @"section2");
 }
 
 - (void)test_nsUrlToGodotDictionary_withFileExtension_extractsPathExtension {
-	NSURL *url         = [NSURL URLWithString:@"https://example.com/docs/guide.pdf"];
-	NSDictionary *back =
-			[NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
+	NSURL *url = [NSURL URLWithString:@"https://example.com/docs/guide.pdf"];
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
 
 	XCTAssertEqualObjects(back[@"pathExtension"], @"pdf");
 }
 
 - (void)test_nsUrlToGodotDictionary_withMultiSegmentPath_extractsFullPath {
-	NSURL *url         = [NSURL URLWithString:@"https://example.com/a/b/c"];
-	NSDictionary *back =
-			[NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
+	NSURL *url = [NSURL URLWithString:@"https://example.com/a/b/c"];
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
 
 	XCTAssertEqualObjects(back[@"path"], @"/a/b/c");
 }
 
 - (void)test_nsUrlToGodotDictionary_withDeeplinkUrl_extractsSchemeAndQuery {
 	// Deeplinks with custom schemes are a primary use-case for this method.
-	NSURL *url         = [NSURL URLWithString:@"myapp://screen/home?tab=3"];
-	NSDictionary *back =
-			[NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
+	NSURL *url = [NSURL URLWithString:@"myapp://screen/home?tab=3"];
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
 
 	XCTAssertEqualObjects(back[@"scheme"], @"myapp");
-	XCTAssertEqualObjects(back[@"host"],   @"screen");
-	XCTAssertEqualObjects(back[@"query"],  @"tab=3");
+	XCTAssertEqualObjects(back[@"host"], @"screen");
+	XCTAssertEqualObjects(back[@"query"], @"tab=3");
 }
 
 - (void)test_nsUrlToGodotDictionary_withFragment_extractsFragment {
-	NSURL *url         = [NSURL URLWithString:@"https://example.com/page#intro"];
-	NSDictionary *back =
-			[NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
+	NSURL *url = [NSURL URLWithString:@"https://example.com/page#intro"];
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
 
 	XCTAssertEqualObjects(back[@"fragment"], @"intro");
 }
 
 - (void)test_nsUrlToGodotDictionary_withUrlWithoutPort_portIsZero {
 	// NSURL.port is nil when no port is specified; the impl reads intValue → 0.
-	NSURL *url         = [NSURL URLWithString:@"https://example.com/"];
-	NSDictionary *back =
-			[NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
+	NSURL *url = [NSURL URLWithString:@"https://example.com/"];
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
 
 	XCTAssertEqual([back[@"port"] intValue], 0);
 }
 
 - (void)test_nsUrlToGodotDictionary_alwaysContainsRequiredKeys {
 	// Regardless of URL structure, these keys must always be present.
-	NSURL *url         = [NSURL URLWithString:@"https://example.com"];
-	NSDictionary *back =
-			[NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
+	NSURL *url = [NSURL URLWithString:@"https://example.com"];
+	NSDictionary *back = [NSPConverter toNsDictionary:[NSPConverter nsUrlToGodotDictionary:url]];
 
-	for (NSString *key in @[@"scheme", @"host", @"path", @"query", @"fragment"]) {
+	for (NSString *key in @[ @"scheme", @"host", @"path", @"query", @"fragment" ]) {
 		XCTAssertNotNil(back[key], @"Expected key '%@' to be present", key);
 	}
 }

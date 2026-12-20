@@ -1,5 +1,5 @@
 //
-// © 2024-present https://github.com/cengiz-pz
+// © 2024-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 //
 
 import com.android.build.gradle.internal.api.LibraryVariantOutputImpl
@@ -8,12 +8,10 @@ import com.github.gradle.node.npm.task.NpxTask
 import org.w3c.dom.Element
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
     id("base-conventions")
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.undercouch.download)
     alias(libs.plugins.openrewrite)
     alias(libs.plugins.node)
@@ -24,83 +22,32 @@ plugins {
 val pluginConfig = loadPluginConfig()
 val godotConfig = loadGodotConfig()
 
-// -- Test-report data types ----------------------------------------------------
-//
-// Defined at the top level so they are visible inside every task doLast closure.
-
-data class SuiteResult(
-    val name: String,
-    val tests: Int,
-    val passed: Int,
-    val failed: Int,
-    val skipped: Int,
-)
-
-data class CoverageCounter(
-    val type: String,
-    val covered: Long,
-    val missed: Long,
-) {
-    val total: Long = covered + missed
-    val pct: Double = if (total == 0L) 100.0 else covered * 100.0 / total
-}
-
 // -- Test-report helper functions ----------------------------------------------
-
-/**
- * Returns a DocumentBuilder that will not attempt any network or filesystem
- * access to resolve external DTD or entity declarations. JaCoCo's XML report
- * contains a DOCTYPE declaration that references "report.dtd"; suppressing
- * external entity loading prevents IO errors when parsing offline.
- */
-fun safeXmlBuilder(): javax.xml.parsers.DocumentBuilder {
-    val factory = DocumentBuilderFactory.newInstance()
-    try {
-        factory.isValidating = false
-        factory.isNamespaceAware = false
-        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-        factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
-        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-    } catch (_: Exception) {
-        // Swallow: some parser implementations don't expose these features.
-    }
-    return factory.newDocumentBuilder()
-}
-
-/**
- * Parses every JUnit-format XML file in [resultsDir] and returns one
- * [SuiteResult] per file, sorted alphabetically by the simple class name.
- * Malformed or unreadable files are silently skipped.
- */
-fun parseSuiteResults(resultsDir: File): List<SuiteResult> {
-    if (!resultsDir.exists()) return emptyList()
-    val builder = safeXmlBuilder()
-    return (resultsDir.listFiles { f -> f.extension == "xml" } ?: emptyArray())
-        .mapNotNull { file ->
-            runCatching {
-                val root = builder.parse(file).documentElement
-                // The "name" attribute is the fully-qualified class name; strip the package.
-                val name = root.getAttribute("name").substringAfterLast('.')
-                val tests = root.getAttribute("tests").toIntOrNull() ?: 0
-                val failures = root.getAttribute("failures").toIntOrNull() ?: 0
-                val errors = root.getAttribute("errors").toIntOrNull() ?: 0
-                val skipped = root.getAttribute("skipped").toIntOrNull() ?: 0
-                val failed = failures + errors
-                SuiteResult(name, tests, maxOf(0, tests - failed - skipped), failed, skipped)
-            }.getOrNull()
-        }.sortedBy { it.name }
-}
+//
+// Reading coverage is Android-specific and lives here. The JUnit XML reader
+// (parseSuiteResults, safeXmlBuilder) is shared with the integration tests in
+// build-logic (JUnitResults.kt). The SuiteResult/CoverageRow types, the
+// TEST RESULTS / CODE COVERAGE printers and failBuildIfTestsFailed() are shared
+// with iOS in build-logic (TestReporting.kt).
 
 /**
  * Parses the top-level `<counter>` elements from a JaCoCo XML report, which
- * represent project-wide totals. Returns only the five counters we display:
- * INSTRUCTION, BRANCH, LINE, METHOD, CLASS.
+ * represent project-wide totals. Returns one [CoverageRow] for each of the five
+ * counters we display: INSTRUCTION, BRANCH, LINE, METHOD, CLASS.
  */
-fun parseCoverage(reportXml: File): List<CoverageCounter> {
+fun parseCoverage(reportXml: File): List<CoverageRow> {
     if (!reportXml.exists()) return emptyList()
     return runCatching {
         val root = safeXmlBuilder().parse(reportXml).documentElement
-        val order = listOf("INSTRUCTION", "BRANCH", "LINE", "METHOD", "CLASS")
+        val labels =
+            linkedMapOf(
+                "INSTRUCTION" to "Instructions",
+                "BRANCH" to "Branches",
+                "LINE" to "Lines",
+                "METHOD" to "Methods",
+                "CLASS" to "Classes",
+            )
+        val order = labels.keys.toList()
         // Collect only direct <counter> children of the root <report> element;
         // nested counters belong to individual packages/classes and are skipped.
         (0 until root.childNodes.length)
@@ -108,120 +55,12 @@ fun parseCoverage(reportXml: File): List<CoverageCounter> {
             .filter { it.tagName == "counter" }
             .mapNotNull { el ->
                 val type = el.getAttribute("type").takeIf { it in order } ?: return@mapNotNull null
-                CoverageCounter(
-                    type,
-                    el.getAttribute("covered").toLongOrNull() ?: 0L,
-                    el.getAttribute("missed").toLongOrNull() ?: 0L,
-                )
-            }.sortedBy { order.indexOf(it.type) }
+                val covered = el.getAttribute("covered").toLongOrNull() ?: 0L
+                val missed = el.getAttribute("missed").toLongOrNull() ?: 0L
+                type to CoverageRow(labels.getValue(type), covered, covered + missed)
+            }.sortedBy { order.indexOf(it.first) }
+            .map { it.second }
     }.getOrDefault(emptyList())
-}
-
-/**
- * Prints a formatted table of per-suite pass/fail counts to standard output.
- * Returns `true` if any suite has failing tests so the caller can signal a
- * build failure after the full report has been displayed.
- */
-fun printTestResultsTable(suites: List<SuiteResult>): Boolean {
-    val bar = "=".repeat(80)
-    val sep = "-".repeat(80)
-
-    println()
-    println(bar)
-    println(" TEST RESULTS")
-    println(bar)
-
-    if (suites.isEmpty()) {
-        println(" No test results found.")
-        println(" Expected location: build/test-results/testDebugUnitTest/")
-        println(bar)
-        println()
-        return false
-    }
-
-    val nameW = maxOf(suites.maxOf { it.name.length }, "Suite".length)
-
-    println(
-        " %-${nameW}s   %5s   %6s   %6s   %6s"
-            .format("Suite", "Tests", "Passed", "Failed", "Pass %"),
-    )
-    println(sep)
-
-    suites.forEach { s ->
-        val pct = if (s.tests > 0) s.passed * 100.0 / s.tests else 100.0
-        println(
-            " %-${nameW}s   %5d   %6d   %6d   %5.1f%%"
-                .format(s.name, s.tests, s.passed, s.failed, pct),
-        )
-    }
-
-    val totalTests = suites.sumOf { it.tests }
-    val totalPassed = suites.sumOf { it.passed }
-    val totalFailed = suites.sumOf { it.failed }
-    val totalPct = if (totalTests > 0) totalPassed * 100.0 / totalTests else 100.0
-
-    println(sep)
-    println(
-        " %-${nameW}s   %5d   %6d   %6d   %5.1f%%"
-            .format("TOTAL", totalTests, totalPassed, totalFailed, totalPct),
-    )
-    println(bar)
-    println()
-
-    return totalFailed > 0
-}
-
-/**
- * Prints a formatted table of JaCoCo coverage counters (Instructions, Branches,
- * Lines, Methods, Classes) to standard output. If [counters] is empty a
- * one-line notice is printed instead.
- */
-fun printCoverageSummary(
-    counters: List<CoverageCounter>,
-    reportDir: File,
-) {
-    val bar = "=".repeat(80)
-    val sep = "-".repeat(80)
-
-    val labelMap =
-        mapOf(
-            "INSTRUCTION" to "Instructions",
-            "BRANCH" to "Branches",
-            "LINE" to "Lines",
-            "METHOD" to "Methods",
-            "CLASS" to "Classes",
-        )
-
-    println(bar)
-    println(" CODE COVERAGE")
-    if (reportDir.exists()) {
-        println(" HTML report: ${File(reportDir, "index.html").absolutePath}")
-    }
-    println(bar)
-
-    if (counters.isEmpty()) {
-        println(" Coverage data not available.")
-        println(" Expected location: build/reports/coverage/test/debug/report.xml")
-        println(bar)
-        println()
-        return
-    }
-
-    println(
-        " %-15s   %7s   %7s   %7s   %8s"
-            .format("Metric", "Covered", "Missed", "Total", "Coverage"),
-    )
-    println(sep)
-
-    counters.forEach { c ->
-        println(
-            " %-15s   %7d   %7d   %7d   %7.1f%%"
-                .format(labelMap[c.type] ?: c.type, c.covered, c.missed, c.total, c.pct),
-        )
-    }
-
-    println(bar)
-    println()
 }
 
 // -- OpenRewrite ---------------------------------------------------------------
@@ -238,9 +77,14 @@ configure<org.openrewrite.gradle.RewriteExtension> {
     )
     activeStyle("org.godotengine.plugin.JavaStyle")
     configFile = projectDir.resolve("config/rewrite.yml")
+    exclusion("**/*.kt", "**/*.kts")
 }
 
 // -- Android configuration -----------------------------------------------------
+
+base {
+    archivesName.set(pluginConfig.pluginName)
+}
 
 android {
     namespace = pluginConfig.pluginPackageName
@@ -262,6 +106,10 @@ android {
         manifestPlaceholders["godotPluginName"] = pluginConfig.pluginName
         manifestPlaceholders["godotPluginPackageName"] = pluginConfig.pluginPackageName
         buildConfigField("String", "GODOT_PLUGIN_NAME", "\"${pluginConfig.pluginName}\"")
+
+        // Packaged into the AAR as proguard.txt so that consuming Godot 4.8+ exports built
+        // with the "gradle_build/minification" option keep what this plugin needs.
+        consumerProguardFiles("config/consumer-rules.pro")
     }
 
     compileOptions {
@@ -272,13 +120,6 @@ android {
     kotlin {
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
-    }
-
-    libraryVariants.all {
-        outputs.all {
-            (this as LibraryVariantOutputImpl).outputFileName =
-                "${pluginConfig.pluginName}-$name.aar"
         }
     }
 
@@ -451,6 +292,9 @@ tasks {
 
         into("res") {
             from(layout.projectDirectory.dir("$pluginDir/android")) { includeEmptyDirs = false }
+            from("$repositoryRootDir/LICENSE") {
+                into("addons/${pluginConfig.pluginName}")
+            }
         }
 
         doLast { println("Android zip archive created at: ${archiveFile.get().asFile.path}") }
@@ -618,6 +462,26 @@ tasks {
         }
     }
 
+    register("checkAndroidFormat") {
+        description = "Validates format in all source code"
+        group = "verification"
+        dependsOn(
+            project(":android").tasks.named("checkJavaFormat"),
+            project(":android").tasks.named("checkKotlinFormat"),
+            project(":android").tasks.named("checkXmlFormat"),
+        )
+    }
+
+    register("applyAndroidFormat") {
+        description = "Formats all source code"
+        group = "formatting"
+        dependsOn(
+            project(":android").tasks.named("rewriteRun"),
+            project(":android").tasks.named("formatKotlinSource"),
+            project(":android").tasks.named("formatXml"),
+        )
+    }
+
     named("preBuild") {
         dependsOn("downloadGodotAar")
     }
@@ -632,25 +496,41 @@ tasks {
         dependsOn("testDebugUnitTest")
         dependsOn("createDebugUnitTestCoverageReport")
 
+        val buildDirProvider = project.layout.buildDirectory // Capture at configuration time
         doLast {
-            val buildDir =
-                project.layout.buildDirectory
-                    .get()
-                    .asFile
+            val buildDir = buildDirProvider.get().asFile
             val resultsDir = File(buildDir, "test-results/testDebugUnitTest")
             val coverageXml = File(buildDir, "reports/coverage/test/debug/report.xml")
             val coverageDir = coverageXml.parentFile
 
             val suites = parseSuiteResults(resultsDir)
-            val counters = parseCoverage(coverageXml)
+            val coverageRows = parseCoverage(coverageXml)
 
-            val hasFailures = printTestResultsTable(suites)
-            printCoverageSummary(counters, coverageDir)
+            printTestResultsTable(
+                suites,
+                emptyNotice =
+                    listOf(
+                        "No test results found.",
+                        "Expected location: build/test-results/testDebugUnitTest/",
+                    ),
+            )
+            printCoverageTable(
+                nameHeader = "Metric",
+                rows = coverageRows,
+                headerNotes =
+                    if (coverageDir.exists()) {
+                        listOf("HTML report: ${File(coverageDir, "index.html").absolutePath}")
+                    } else {
+                        emptyList()
+                    },
+                emptyNotice =
+                    listOf(
+                        "Coverage data not available.",
+                        "Expected location: build/reports/coverage/test/debug/report.xml",
+                    ),
+            )
 
-            if (hasFailures) {
-                val n = suites.sumOf { it.failed }
-                throw GradleException("$n test(s) failed - see the TEST RESULTS table above.")
-            }
+            failBuildIfTestsFailed(suites, dash = "-")
         }
     }
 }

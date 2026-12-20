@@ -16,22 +16,22 @@
 // ---------------------------------------------------------------------------
 // Notification fixture values (extern so every .mm file shares one copy)
 // ---------------------------------------------------------------------------
-extern NSString *const NSPFixtureNotificationId;       ///< @"42"
-extern NSString *const NSPFixtureChannelId;            ///< @"test_channel"
-extern NSString *const NSPFixtureTitle;                ///< @"Test Notification Title"
-extern NSString *const NSPFixtureContent;              ///< @"Test notification body text."
-extern NSString *const NSPFixtureSmallIconName;        ///< @"ic_notification"
-extern NSString *const NSPFixtureDeeplink;             ///< @"myapp://screen/home"
-extern const NSInteger NSPFixtureDelay;                ///< 30   (seconds)
-extern const NSInteger NSPFixtureInterval;             ///< 3600 (seconds; >= 60 — valid repeating)
-extern const NSInteger NSPFixtureBadgeCount;           ///< 5
+extern NSString *const NSPFixtureNotificationId; ///< @"42"
+extern NSString *const NSPFixtureChannelId; ///< @"test_channel"
+extern NSString *const NSPFixtureTitle; ///< @"Test Notification Title"
+extern NSString *const NSPFixtureContent; ///< @"Test notification body text."
+extern NSString *const NSPFixtureSmallIconName; ///< @"ic_notification"
+extern NSString *const NSPFixtureDeeplink; ///< @"myapp://screen/home"
+extern const NSInteger NSPFixtureDelay; ///< 30   (seconds)
+extern const NSInteger NSPFixtureInterval; ///< 3600 (seconds; >= 60 — valid repeating)
+extern const NSInteger NSPFixtureBadgeCount; ///< 5
 
 // ---------------------------------------------------------------------------
 // Channel fixture values
 // ---------------------------------------------------------------------------
-extern NSString *const NSPFixtureChannelName;          ///< @"Test Channel"
-extern NSString *const NSPFixtureChannelDescription;   ///< @"A test notification channel."
-extern const NSInteger NSPFixtureChannelImportance;    ///< 3
+extern NSString *const NSPFixtureChannelName; ///< @"Test Channel"
+extern NSString *const NSPFixtureChannelDescription; ///< @"A test notification channel."
+extern const NSInteger NSPFixtureChannelImportance; ///< 3
 
 // ---------------------------------------------------------------------------
 // NSPTestFixtures factory class

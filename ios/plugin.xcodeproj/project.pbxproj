@@ -119,7 +119,7 @@
 			path = model;
 			sourceTree = "<group>";
 		};
-		07C98E092F3348BA002D3480 /* src */ = {
+		502567EB0F1E0CC8E6074426 /* main */ = {
 			isa = PBXGroup;
 			children = (
 				07FADD292F34AD4C00528354 /* model */,
@@ -133,13 +133,21 @@
 				07FADD312F34AD4C00528354 /* nsp_service.h */,
 				07FADD322F34AD4C00528354 /* nsp_service.mm */,
 			);
+			path = main;
+			sourceTree = "<group>";
+		};
+		07C98E092F3348BA002D3480 /* src */ = {
+			isa = PBXGroup;
+			children = (
+				502567EB0F1E0CC8E6074426 /* main */,
+				073E18702F835E0400D42B57 /* test */,
+			);
 			path = src;
 			sourceTree = "<group>";
 		};
 		90CAAA8B24E71FF10013969F = {
 			isa = PBXGroup;
 			children = (
-				073E18702F835E0400D42B57 /* test */,
 				07C98E092F3348BA002D3480 /* src */,
 				90CAAA9524E71FF10013969F /* Products */,
 				90CAAAA824E72A8A0013969F /* Frameworks */,
@@ -296,8 +304,8 @@
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(CONFIGURATION_TEMP_DIR)/notification_scheduler_plugin.build/DerivedSources",
-					"$(SRCROOT)/test/fixtures",
-					"$(SRCROOT)/src",
+					"$(SRCROOT)/src/test/fixtures",
+					"$(SRCROOT)/src/main",
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -397,8 +405,8 @@
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(CONFIGURATION_TEMP_DIR)/notification_scheduler_plugin.build/DerivedSources",
-					"$(SRCROOT)/test/fixtures",
-					"$(SRCROOT)/src",
+					"$(SRCROOT)/src/test/fixtures",
+					"$(SRCROOT)/src/main",
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -594,7 +602,7 @@
 				GODOT_DIR = "$(SRCROOT)/godot";
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(SRCROOT)/src",
+					"$(SRCROOT)/src/main",
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -660,7 +668,7 @@
 				PRODUCT_MODULE_NAME = notification_scheduler_plugin;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
-				SWIFT_OBJC_BRIDGING_HEADER = "src/notification_scheduler_plugin-Bridging-Header.h";
+				SWIFT_OBJC_BRIDGING_HEADER = "src/main/notification_scheduler_plugin-Bridging-Header.h";
 				SWIFT_OBJC_INTERFACE_HEADER_NAME = "notification_scheduler_plugin-Swift.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.9;
@@ -677,7 +685,7 @@
 				GODOT_DIR = "$(SRCROOT)/godot";
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(SRCROOT)/src",
+					"$(SRCROOT)/src/main",
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -734,7 +742,7 @@
 				PRODUCT_MODULE_NAME = notification_scheduler_plugin;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
-				SWIFT_OBJC_BRIDGING_HEADER = "src/notification_scheduler_plugin-Bridging-Header.h";
+				SWIFT_OBJC_BRIDGING_HEADER = "src/main/notification_scheduler_plugin-Bridging-Header.h";
 				SWIFT_OBJC_INTERFACE_HEADER_NAME = "notification_scheduler_plugin-Swift.h";
 				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = "1,2";

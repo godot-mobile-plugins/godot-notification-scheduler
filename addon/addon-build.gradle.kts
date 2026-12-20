@@ -1,19 +1,34 @@
 //
-// © 2024-present https://github.com/cengiz-pz
+// © 2024-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 //
+
+import org.gradle.api.file.FileSystemOperations
+import org.gradle.process.ExecOperations
+import javax.inject.Inject
 
 plugins {
     id("base-conventions")
+    alias(libs.plugins.undercouch.download)
 }
 
-// -- Load config data class ----------------------------------------------------
+// -- Load config data classes --------------------------------------------------
 //
-// All project.extra values (templateDir, outputDir, iosFrameworks, etc.) are
-// already set by base-conventions.  pluginConfig is loaded here for typed
-// member access (pluginConfig.pluginName, .iosInitializationMethod, …) directly
-// in task registration blocks, which is cleaner than casting from project.extra.
+// base-conventions puts typed loaders (loadPluginConfig, loadIosConfig, …) on
+// the compilation classpath, so all config values are accessed via the typed
+// objects rather than project.extra casts.
 
 val pluginConfig = loadPluginConfig()
+val iosConfig = loadIosConfig()
+val godotConfig = loadGodotConfig()
+val buildConfig = loadBuildConfig()
+
+interface Injected {
+    @get:Inject
+    val fsOps: FileSystemOperations
+
+    @get:Inject
+    val execOps: ExecOperations
+}
 
 // -- Collect all catalog library aliases (used in @androidDependencies@ token) -
 
@@ -68,14 +83,17 @@ fun TaskContainerScope.registerGdscriptFormatTask(
     description: String,
     check: Boolean,
 ) {
-    // extra["templateDir"] / extra["sharedTemplateDir"] are set by base-conventions
-    // and resolve to this project's src/main and src/shared directories.
+    // templateDir and sharedTemplateDir are computed directory-layout paths set by
+    // base-conventions; they are accessed via project.extra because they are not
+    // derivable from the typed config objects.
     val addonSrcDir = file(extra["templateDir"] as String)
     val sharedSrcDir = file(extra["sharedTemplateDir"] as String)
     val gdformatrcSource = file("$projectDir/../.github/config/.gdformatrc")
     val gdformatrcDest = addonSrcDir.resolve(".gdformatrc")
     val sharedGdformatrcDest = sharedSrcDir.resolve(".gdformatrc")
     val excludePatterns = listOf("**/*Plugin.gd", "**/MediationNetwork.gd")
+
+    val fsOps = project.objects.newInstance<Injected>().fsOps
 
     register<Exec>(name) {
         this.description = description
@@ -84,12 +102,12 @@ fun TaskContainerScope.registerGdscriptFormatTask(
         workingDir = addonSrcDir
 
         doFirst {
-            copy {
+            fsOps.copy {
                 from(gdformatrcSource)
                 into(addonSrcDir)
             }
             if (sharedSrcDir.exists()) {
-                copy {
+                fsOps.copy {
                     from(gdformatrcSource)
                     into(sharedSrcDir)
                 }
@@ -140,29 +158,16 @@ fun TaskContainerScope.registerGdscriptFormatTask(
 // -- Tasks ---------------------------------------------------------------------
 
 tasks {
-    // Capture project.extra values at TaskContainerScope level - before any
-    // register() call - to avoid the task-receiver scoping trap where bare
-    // `extra["key"]` inside a register { } block resolves to the task's own
-    // (empty) ExtraPropertiesExtension instead of the project's.
+    // Directory-layout paths are computed by base-conventions and stored in
+    // project.extra; capture them here at TaskContainerScope level to avoid the
+    // task-receiver scoping trap where bare extra["key"] inside a register { }
+    // lambda resolves to the task's own (empty) ExtraPropertiesExtension rather
+    // than the project's.  Config data values (pluginConfig, iosConfig, …) are
+    // top-level vals captured from the build script closure and are not subject
+    // to this trap.
     val addonSrcDir = file(extra["templateDir"] as String)
     val sharedSrcDir = file(extra["sharedTemplateDir"] as String)
     val outputDir = extra["outputDir"] as String
-    val iosPlatformVersion = extra["iosPlatformVersion"] as String
-
-    @Suppress("UNCHECKED_CAST")
-    val iosFrameworks = extra["iosFrameworks"] as List<String>
-
-    @Suppress("UNCHECKED_CAST")
-    val iosEmbeddedFrameworks = extra["iosEmbeddedFrameworks"] as List<String>
-
-    @Suppress("UNCHECKED_CAST")
-    val iosLinkerFlags = extra["iosLinkerFlags"] as List<String>
-
-    @Suppress("UNCHECKED_CAST")
-    val iosBundleFiles = extra["iosBundleFiles"] as List<String>
-
-    @Suppress("UNCHECKED_CAST")
-    val iosSpmDependencies = extra["iosSpmDependencies"] as List<SpmDependency>
 
     register<Delete>("cleanOutput") {
         group = "clean"
@@ -189,6 +194,7 @@ tasks {
 
     val allTokens: Map<String, String> by lazy {
         buildMap {
+            // Custom tokens from project.extra (comma-separated values are quoted)
             project.extra.properties.forEach { (k, v) ->
                 val raw = v.toString()
                 put(
@@ -200,12 +206,30 @@ tasks {
                     },
                 )
             }
+
+            // PluginConfig scalars
+            put("pluginNodeName", pluginConfig.pluginNodeName)
+            put("pluginName", pluginConfig.pluginName)
+            put("pluginPackageName", pluginConfig.pluginPackageName)
+            put("pluginVersion", pluginConfig.pluginVersion)
+            put("pluginModuleName", pluginConfig.pluginModuleName)
+            put("iosInitializationMethod", pluginConfig.iosInitializationMethod)
+            put("iosDeinitializationMethod", pluginConfig.iosDeinitializationMethod)
+            // GodotConfig scalars
+            put("godotVersion", godotConfig.godotVersion)
+            put("godotReleaseType", godotConfig.godotReleaseType)
+            put("godotAarUrl", godotConfig.godotAarUrl)
+            put("godotAarFile", godotConfig.godotAarFile)
+            // IosConfig scalars
+            put("iosPlatformVersion", iosConfig.platformVersion)
+            put("iosSwiftVersion", iosConfig.swiftVersion)
+            // Formatted collections
             put("androidDependencies", androidDependencies.joinToString(", ") { "\"$it\"" })
-            put("iosFrameworks", iosFrameworks.toQuotedString())
-            put("iosEmbeddedFrameworks", iosEmbeddedFrameworks.toQuotedString())
-            put("iosLinkerFlags", iosLinkerFlags.toQuotedString())
-            put("iosBundleFiles", iosBundleFiles.toQuotedString())
-            put("spmDependencies", iosSpmDependencies.toGdscriptFormat())
+            put("iosFrameworks", iosConfig.frameworks.toQuotedString())
+            put("iosEmbeddedFrameworks", iosConfig.embeddedFrameworks.toQuotedString())
+            put("iosLinkerFlags", iosConfig.linkerFlags.toQuotedString())
+            put("iosBundleFiles", iosConfig.bundleFiles.toQuotedString())
+            put("spmDependencies", iosConfig.spmDependencies.toGdscriptFormat())
         }
     }
 
@@ -247,20 +271,104 @@ tasks {
         inputs.property("pluginVersion", pluginConfig.pluginVersion)
         inputs.property("pluginPackage", pluginConfig.pluginPackageName)
         inputs.property("androidDependencies", androidDependencies.joinToString())
-        inputs.property("iosPlatformVersion", iosPlatformVersion)
-        inputs.property("iosFrameworks", iosFrameworks.joinToString())
-        inputs.property("iosEmbeddedFrameworks", iosEmbeddedFrameworks.joinToString())
-        inputs.property("iosLinkerFlags", iosLinkerFlags.joinToString())
-        inputs.property("iosBundleFiles", iosBundleFiles.joinToString())
-        inputs.property("iosSpmDependencies", iosSpmDependencies.joinToString())
+        inputs.property("iosPlatformVersion", iosConfig.platformVersion)
+        inputs.property("iosFrameworks", iosConfig.frameworks.joinToString())
+        inputs.property("iosEmbeddedFrameworks", iosConfig.embeddedFrameworks.joinToString())
+        inputs.property("iosLinkerFlags", iosConfig.linkerFlags.joinToString())
+        inputs.property("iosBundleFiles", iosConfig.bundleFiles.joinToString())
+        inputs.property("iosSpmDependencies", iosConfig.spmDependencies.joinToString())
 
         outputs.dir("$outputDir/addons/GMPShared")
+    }
+
+    // -- GMP Menu ---------------------------------------------------------------
+    //
+    // downloadGmpMenu -> fetches GmpMenu-v<gmpMenuVersion>.zip from the gmp-menu
+    //                    GitHub release into gmpMenuDir (cached; skipped when present)
+    // installGmpMenu  -> extracts it into <outputDir>/addons/GMPShared/menu/ so that it
+    //                    is bundled with the addon, including its gmp.json catalog
+
+    val gmpMenuVersion = buildConfig.gmpMenuVersion
+    val gmpMenuArchive =
+        file("${gradle.extra["gmpMenuDir"]}/GmpMenu-v${gmpMenuVersion ?: "none"}.zip")
+    // Path of the menu files inside the release zip (see gmp-menu's release.sh)
+    val gmpMenuArchivePrefix = "res/addons/GMPShared/menu/"
+    val gmpMenuOutputDir = "$outputDir/addons/GMPShared/menu"
+
+    register<de.undercouch.gradle.tasks.download.Download>("downloadGmpMenu") {
+        description = "Downloads the GMP Menu release configured by gmpMenuVersion in config/build.properties"
+        group = "setup"
+
+        onlyIf("gmpMenuVersion is set") { gmpMenuVersion != null }
+        onlyIf("GMP Menu archive is not already cached") {
+            if (gmpMenuArchive.exists()) {
+                logger.lifecycle(
+                    "GMP Menu v{} already present at {}. Skipping download.",
+                    gmpMenuVersion,
+                    gmpMenuArchive,
+                )
+                return@onlyIf false
+            }
+            true
+        }
+
+        inputs.property("gmpMenuVersion", gmpMenuVersion ?: "")
+
+        src(
+            "https://github.com/godot-mobile-plugins/gmp-menu/releases/download/" +
+                "v$gmpMenuVersion/GmpMenu-v$gmpMenuVersion.zip",
+        )
+        dest(gmpMenuArchive)
+        overwrite(false)
+        tempAndMove(true)
+    }
+
+    register("installGmpMenu") {
+        description = "Extracts the downloaded GMP Menu release into the GMPShared output directory"
+        group = "generate"
+        dependsOn("downloadGmpMenu")
+        mustRunAfter("generateSharedGDScript")
+
+        val fsOps = objects.newInstance<Injected>().fsOps
+        val menuDir = file(gmpMenuOutputDir)
+
+        inputs.property("gmpMenuVersion", gmpMenuVersion ?: "")
+        if (gmpMenuVersion != null) inputs.file(gmpMenuArchive)
+        outputs.dir(menuDir)
+
+        doLast {
+            if (gmpMenuVersion == null) {
+                // Remove any menu left in the output by an earlier build
+                fsOps.delete { delete(menuDir) }
+                logger.lifecycle("gmpMenuVersion is not set in config/build.properties. No GMP Menu bundled.")
+                return@doLast
+            }
+
+            fsOps.sync {
+                from(zipTree(gmpMenuArchive)) {
+                    include("$gmpMenuArchivePrefix**")
+                    eachFile { path = path.removePrefix(gmpMenuArchivePrefix) }
+                }
+                includeEmptyDirs = false
+                into(menuDir)
+            }
+
+            listOf("plugin.cfg", "GmpMenu.gd", "gmp.json").forEach { name ->
+                if (!menuDir.resolve(name).exists()) {
+                    throw GradleException(
+                        "GMP Menu archive $gmpMenuArchive does not contain $gmpMenuArchivePrefix$name. " +
+                            "Delete the archive to download it again, or check gmpMenuVersion.",
+                    )
+                }
+            }
+            println("GMP Menu v$gmpMenuVersion installed to $gmpMenuOutputDir")
+        }
     }
 
     register<Copy>("generateGDScript") {
         description = "Copies the GDScript templates and plugin config to the output directory and replaces tokens"
         group = "generate"
-        dependsOn("generateSharedGDScript")
+        dependsOn("generateSharedGDScript", "installGmpMenu")
         finalizedBy("copyAssets")
 
         from(addonSrcDir)
@@ -293,12 +401,12 @@ tasks {
         inputs.property("pluginVersion", pluginConfig.pluginVersion)
         inputs.property("pluginPackage", pluginConfig.pluginPackageName)
         inputs.property("androidDependencies", androidDependencies.joinToString())
-        inputs.property("iosPlatformVersion", iosPlatformVersion)
-        inputs.property("iosFrameworks", iosFrameworks.joinToString())
-        inputs.property("iosEmbeddedFrameworks", iosEmbeddedFrameworks.joinToString())
-        inputs.property("iosLinkerFlags", iosLinkerFlags.joinToString())
-        inputs.property("iosBundleFiles", iosBundleFiles.joinToString())
-        inputs.property("iosSpmDependencies", iosSpmDependencies.joinToString())
+        inputs.property("iosPlatformVersion", iosConfig.platformVersion)
+        inputs.property("iosFrameworks", iosConfig.frameworks.joinToString())
+        inputs.property("iosEmbeddedFrameworks", iosConfig.embeddedFrameworks.joinToString())
+        inputs.property("iosLinkerFlags", iosConfig.linkerFlags.joinToString())
+        inputs.property("iosBundleFiles", iosConfig.bundleFiles.joinToString())
+        inputs.property("iosSpmDependencies", iosConfig.spmDependencies.joinToString())
 
         outputs.dir("$outputDir/addons/${pluginConfig.pluginName}")
     }
@@ -355,4 +463,181 @@ tasks {
         description = "Formats GDScript source files in-place using gdscript-formatter",
         check = false,
     )
+
+    // -- Headless Godot integration tests --------------------------------------
+    //
+    // downloadGodotEditor   -> fetches the Godot editor for config/godot.properties
+    //                          into godotEditorDir (cached; skipped when present)
+    // prepareIntegrationTestProject -> assembles a throw-away Godot project from
+    //                          src/test/integration/ plus the generated addon files
+    // runIntegrationTests   -> imports the project, runs the GDScript runner in
+    //                          headless Godot and prints the TEST RESULTS table
+
+    val editorPlatform = runCatching { GodotEditorPlatform.current() }
+    val godotEditorDir =
+        file(
+            "${gradle.extra["godotEditorDir"]}/${godotConfig.godotVersionString}/" +
+                (editorPlatform.getOrNull()?.archiveSuffix ?: "unsupported"),
+        )
+    val integrationTestSrcDir = file("$projectDir/src/test/integration")
+    val integrationTestProjectDir = layout.buildDirectory.dir("integration-test/project")
+    val integrationTestResultsDir = layout.buildDirectory.dir("test-results/integrationTest")
+
+    register<de.undercouch.gradle.tasks.download.Download>("downloadGodotEditor") {
+        description = "Downloads the Godot editor for the configured Godot version (used by integration tests)"
+        group = "setup"
+
+        val expectedVersionString = godotConfig.godotVersionString
+        val versionFile = godotEditorDir.resolve("GODOT_VERSION")
+        // Placeholder platform only used for the URL on unsupported hosts; doFirst fails before downloading.
+        val platform = editorPlatform.getOrDefault(GodotEditorPlatform.LINUX_X86_64)
+        val archiveFile = godotEditorDir.parentFile.resolve(godotConfig.godotEditorZip(platform))
+        val execOps = objects.newInstance<Injected>().execOps
+
+        inputs.property("godotVersion", godotConfig.godotVersion)
+        inputs.property("godotReleaseType", godotConfig.godotReleaseType)
+        inputs.property("godotEditorDir", godotEditorDir.absolutePath)
+
+        onlyIf("Godot editor is not already cached") {
+            val executable = findGodotEditorExecutable(godotEditorDir, platform)
+            if (versionFile.exists() && versionFile.readText().trim() == expectedVersionString && executable != null) {
+                logger.lifecycle(
+                    "Godot editor {} already present at {}. Skipping download.",
+                    expectedVersionString,
+                    executable.absolutePath,
+                )
+                return@onlyIf false
+            }
+            true
+        }
+
+        doFirst {
+            editorPlatform.getOrThrow()
+            archiveFile.parentFile.mkdirs()
+        }
+
+        src(godotConfig.godotEditorUrl(platform))
+        dest(archiveFile)
+        overwrite(false)
+        tempAndMove(true)
+
+        doLast {
+            // unzip (rather than zipTree) keeps executable bits and the macOS .app bundle intact
+            delete(godotEditorDir)
+            godotEditorDir.mkdirs()
+            execOps.exec {
+                commandLine("unzip", "-q", "-o", archiveFile.absolutePath, "-d", godotEditorDir.absolutePath)
+            }
+
+            val executable =
+                findGodotEditorExecutable(godotEditorDir, platform)
+                    ?: throw GradleException(
+                        "Extraction succeeded but no Godot editor executable was found in " +
+                            godotEditorDir.absolutePath,
+                    )
+            executable.setExecutable(true)
+
+            archiveFile.delete()
+            versionFile.writeText(expectedVersionString)
+
+            println(
+                "Godot editor $expectedVersionString successfully downloaded and extracted to " +
+                    executable.absolutePath,
+            )
+        }
+    }
+
+    register<Sync>("prepareIntegrationTestProject") {
+        description = "Assembles the headless Godot project used by the integration tests"
+        group = "verification"
+        dependsOn("copyAssets", "generateGDScript", "generateSharedGDScript", "installGmpMenu")
+
+        from(integrationTestSrcDir)
+        from("$outputDir/addons") { into("addons") }
+        into(integrationTestProjectDir)
+        // Keep Godot's import cache between runs; --import refreshes it.
+        preserve { include(".godot/**") }
+    }
+
+    register("runIntegrationTests") {
+        description = "Runs the GDScript integration tests in headless Godot and prints a TEST RESULTS table"
+        group = "verification"
+
+        if (!buildConfig.integrationTestsEnabled) {
+            doLast {
+                logger.lifecycle(
+                    "Integration tests are disabled. Set integrationTests.enabled=true in " +
+                        "common/config/build.properties to run them.",
+                )
+            }
+            return@register
+        }
+
+        dependsOn("downloadGodotEditor", "prepareIntegrationTestProject")
+
+        val execOps = objects.newInstance<Injected>().execOps
+        val logDir = layout.buildDirectory.dir("integration-test")
+
+        doLast {
+            val platform = editorPlatform.getOrThrow()
+            val godot =
+                findGodotEditorExecutable(godotEditorDir, platform)
+                    ?: throw GradleException("Godot editor not found in ${godotEditorDir.absolutePath}")
+            val projectPath = integrationTestProjectDir.get().asFile.absolutePath
+            val resultsDir = integrationTestResultsDir.get().asFile
+            delete(resultsDir)
+            resultsDir.mkdirs()
+
+            // 1. Import the project so global classes (class_name) and resources are registered
+            val importLog = logDir.get().file("import.log").asFile
+            val importResult =
+                importLog.outputStream().use { log ->
+                    execOps.exec {
+                        commandLine(godot.absolutePath, "--headless", "--path", projectPath, "--import")
+                        standardOutput = log
+                        errorOutput = log
+                        isIgnoreExitValue = true
+                    }
+                }
+            if (importResult.exitValue != 0) {
+                throw GradleException(
+                    "Godot project import failed (exit code ${importResult.exitValue}). See ${importLog.absolutePath}",
+                )
+            }
+
+            // 2. Run the tests; the runner writes one JUnit XML file per suite into resultsDir
+            val runResult =
+                execOps.exec {
+                    commandLine(
+                        godot.absolutePath,
+                        "--headless",
+                        "--path",
+                        projectPath,
+                        "--script",
+                        "res://runner/IntegrationTestRunner.gd",
+                        "--",
+                        "--junit-dir=${resultsDir.absolutePath}",
+                    )
+                    isIgnoreExitValue = true
+                }
+
+            val suites = parseSuiteResults(resultsDir)
+            printTestResultsTable(
+                suites,
+                emptyNotice =
+                    listOf(
+                        "No test results found.",
+                        "Expected location: build/test-results/integrationTest/",
+                    ),
+            )
+            failBuildIfTestsFailed(suites)
+
+            if (runResult.exitValue != 0) {
+                throw GradleException(
+                    "Godot exited with code ${runResult.exitValue} while running the integration tests - " +
+                        "see the Godot output above.",
+                )
+            }
+        }
+    }
 }
