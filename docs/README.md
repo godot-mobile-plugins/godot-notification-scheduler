@@ -102,6 +102,10 @@ There are 3 ways to install the `Notification Scheduler` plugin into your projec
 - Enable the plugin via **Project → Project Settings → Plugins**
 - For **iOS**, also enable the plugin in the **export settings**
 
+<a name="ios-xcframework-names"></a>
+
+> **Note (iOS):** in `ios/plugins/`, the `NotificationSchedulerPlugin.gdip` file refers to `NotificationSchedulerPlugin.xcframework`, but the folder next to it contains `NotificationSchedulerPlugin.debug.xcframework` and `NotificationSchedulerPlugin.release.xcframework`. This is expected: Godot's iOS export picks the `.debug` or `.release` variant automatically, based on the export mode.
+
 <a name="usage"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-notification-scheduler/main/addon/src/main/icon.png" width="20"> Usage
