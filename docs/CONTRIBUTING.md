@@ -1514,7 +1514,7 @@ Several workflows reference local composite actions under `.github/actions/` rat
 ./script/install.sh -t /path/to/your/project -z /path/to/NotificationSchedulerPlugin-*.zip
 
 # Example
-./script/install.sh -t ~/MyGame -z release/NotificationSchedulerPlugin-Multi-v6.0.zip
+./script/install.sh -t ~/MyGame -z release/NotificationSchedulerPlugin-Multi-v6.1.zip
 ```
 
 ---
