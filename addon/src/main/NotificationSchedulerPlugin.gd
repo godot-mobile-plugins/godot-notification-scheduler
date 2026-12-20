@@ -87,7 +87,7 @@ class AndroidExportPlugin extends EditorExportPlugin:
 			<receiver
 				android:name="%s"
 				android:enabled="true"
-				android:exported="true"
+				android:exported="false"
 				android:process=":godot_notification_receiver" />
 			""" % NOTIFICATION_RECEIVER_CLASS_PATH
 
@@ -95,7 +95,7 @@ class AndroidExportPlugin extends EditorExportPlugin:
 			<receiver
 				android:name="%s"
 				android:enabled="true"
-				android:exported="true" />
+				android:exported="false" />
 			""" % CANCEL_RECEIVER_CLASS_PATH
 
 		__contents += """
