@@ -75,49 +75,49 @@ func initialize() -> void:
 
 
 func create_notification_channel(a_notification_channel: NotificationChannel) -> Error:
-	var __result: Error
+	var __result: Error = ERR_UNCONFIGURED
 
 	if _plugin_singleton:
 		__result = _plugin_singleton.create_notification_channel(a_notification_channel.get_raw_data())
 	else:
 		GmpLogger.log_error("%s singleton not initialized!" % PLUGIN_SINGLETON_NAME)
-		__result == ERR_UNCONFIGURED
+		__result = ERR_UNCONFIGURED
 
 	return __result
 
 
 func schedule(a_notification_data: NotificationData) -> Error:
-	var __result: Error
+	var __result: Error = ERR_UNCONFIGURED
 
 	if _plugin_singleton:
 		__result = _plugin_singleton.schedule(a_notification_data.get_raw_data())
 	else:
 		GmpLogger.log_error("%s singleton not initialized!" % PLUGIN_SINGLETON_NAME)
-		__result == ERR_UNCONFIGURED
+		__result = ERR_UNCONFIGURED
 
 	return __result
 
 
 func cancel(a_notification_id: int) -> Error:
-	var __result: Error
+	var __result: Error = ERR_UNCONFIGURED
 
 	if _plugin_singleton:
 		__result = _plugin_singleton.cancel(a_notification_id)
 	else:
 		GmpLogger.log_error("%s singleton not initialized!" % PLUGIN_SINGLETON_NAME)
-		__result == ERR_UNCONFIGURED
+		__result = ERR_UNCONFIGURED
 
 	return __result
 
 
 func set_badge_count(a_count: int) -> Error:
-	var __result: Error
+	var __result: Error = ERR_UNCONFIGURED
 
 	if _plugin_singleton:
 		__result = _plugin_singleton.set_badge_count(a_count)
 	else:
 		GmpLogger.log_error("%s singleton not initialized!" % PLUGIN_SINGLETON_NAME)
-		__result == ERR_UNCONFIGURED
+		__result = ERR_UNCONFIGURED
 
 	return __result
 
@@ -143,13 +143,13 @@ func has_post_notifications_permission() -> bool:
 
 
 func request_post_notifications_permission() -> Error:
-	var __result: Error
+	var __result: Error = ERR_UNCONFIGURED
 
 	if _plugin_singleton:
 		__result = _plugin_singleton.request_post_notifications_permission()
 	else:
 		GmpLogger.log_error("%s singleton not initialized!" % PLUGIN_SINGLETON_NAME)
-		__result == ERR_UNCONFIGURED
+		__result = ERR_UNCONFIGURED
 
 	return __result
 
@@ -164,13 +164,13 @@ func has_battery_optimizations_permission() -> bool:
 
 
 func request_battery_optimizations_permission() -> Error:
-	var __result: Error
+	var __result: Error = ERR_UNCONFIGURED
 
 	if _plugin_singleton:
 		__result = _plugin_singleton.request_battery_optimizations_permission()
 	else:
 		GmpLogger.log_error("%s singleton not initialized!" % PLUGIN_SINGLETON_NAME)
-		__result == ERR_UNCONFIGURED
+		__result = ERR_UNCONFIGURED
 
 	return __result
 
@@ -191,19 +191,19 @@ func request_schedule_exact_alarm_permission() -> Error:
 		__result = _plugin_singleton.request_schedule_exact_alarm_permission()
 	else:
 		GmpLogger.log_error("%s singleton not initialized!" % PLUGIN_SINGLETON_NAME)
-		__result == ERR_UNCONFIGURED
+		__result = ERR_UNCONFIGURED
 
 	return __result
 
 
 func open_app_info_settings() -> Error:
-	var __result: Error
+	var __result: Error = ERR_UNCONFIGURED
 
 	if _plugin_singleton:
 		__result = _plugin_singleton.open_app_info_settings()
 	else:
 		GmpLogger.log_error("%s singleton not initialized!" % PLUGIN_SINGLETON_NAME)
-		__result == ERR_UNCONFIGURED
+		__result = ERR_UNCONFIGURED
 
 	return __result
 
