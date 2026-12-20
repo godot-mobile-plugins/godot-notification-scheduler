@@ -56,11 +56,27 @@ func test_get_notification_id_returns_default_without_singleton() -> void:
 	expect_error(NOT_INITIALIZED_ERROR, 2)
 
 
-func test_scheduling_methods_report_missing_singleton() -> void:
-	_node.schedule(NotificationData.new())
-	_node.cancel(1)
-	_node.set_badge_count(1)
-	_node.create_notification_channel(NotificationChannel.new())
+func test_scheduling_methods_return_unconfigured_without_singleton() -> void:
+	assert_eq(_node.schedule(NotificationData.new()), ERR_UNCONFIGURED, "schedule()")
+	assert_eq(_node.cancel(1), ERR_UNCONFIGURED, "cancel()")
+	assert_eq(_node.set_badge_count(1), ERR_UNCONFIGURED, "set_badge_count()")
+	assert_eq(
+		_node.create_notification_channel(NotificationChannel.new()), ERR_UNCONFIGURED, "create_notification_channel()"
+	)
+	expect_error(NOT_INITIALIZED_ERROR, 4)
+
+
+func test_permission_requests_return_unconfigured_without_singleton() -> void:
+	assert_eq(
+		_node.request_post_notifications_permission(), ERR_UNCONFIGURED, "request_post_notifications_permission()"
+	)
+	assert_eq(
+		_node.request_battery_optimizations_permission(), ERR_UNCONFIGURED, "request_battery_optimizations_permission()"
+	)
+	assert_eq(
+		_node.request_schedule_exact_alarm_permission(), ERR_UNCONFIGURED, "request_schedule_exact_alarm_permission()"
+	)
+	assert_eq(_node.open_app_info_settings(), ERR_UNCONFIGURED, "open_app_info_settings()")
 	expect_error(NOT_INITIALIZED_ERROR, 4)
 
 
