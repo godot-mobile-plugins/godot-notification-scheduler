@@ -117,7 +117,7 @@ There are 3 ways to install the `Notification Scheduler` plugin into your projec
 	- `notification_dismissed`
 	- `post_notifications_permission_granted`
 	- `post_notifications_permission_denied`
-3. Initialize the plugin as early as possible (for example, in `_ready()`), so that a notification tap that launches the app is not lost. Until `initialize()` is called, the native plugin is not connected and the methods return `ERR_UNCONFIGURED`:
+3. Initialize the plugin as early as possible, for example in an autoload's `_ready()`. On iOS, a tap that launches the app can still be missed until #49 is fixed. Until `initialize()` is called, the native plugin is not connected: methods that return an `Error` return `ERR_UNCONFIGURED`, the `has_*()` methods return `false`, and `get_notification_id()` returns its default value:
 	```gdscript
 	$NotificationScheduler.initialize()
 	```
@@ -159,7 +159,7 @@ There are 3 ways to install the `Notification Scheduler` plugin into your projec
 - `initialization_completed()`: Emitted when the plugin is initialized.
 - `post_notifications_permission_granted(permission_name: String)`: Emitted when notification permission is granted to app.
 - `post_notifications_permission_denied(permission_name: String)`: Emitted when notification permission is denied to app.
-- `notification_opened(notification_data: NotificationData)`: Emitted when user taps notification. On iOS, it is also emitted when a notification arrives while the app is in the foreground.
+- `notification_opened(notification_data: NotificationData)`: Emitted when user taps notification. On iOS, it is also emitted when a notification arrives while the app is in the foreground; if the user then taps that notification, no signal is sent (#48).
 - `notification_dismissed(notification_data: NotificationData)`: Emitted when user dismisses notification.
 
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-notification-scheduler/main/addon/src/main/icon.png" width="16"> Android-only Signals
@@ -171,9 +171,9 @@ There are 3 ways to install the `Notification Scheduler` plugin into your projec
 <a name="methods"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-notification-scheduler/main/addon/src/main/icon.png" width="20"> Methods
-- `initialize()` - initialize plugin; call it as early as possible so that a notification tap that launches the app is not lost
+- `initialize()` - initialize plugin; call it as early as possible, for example in an autoload's `_ready()`. On iOS, a tap that launches the app can still be missed until #49 is fixed
 - `create_notification_channel(NotificationChannel)` - create a new notification channel with given data
-- `schedule(NotificationData)` - schedule a new notification with given data. If a notification with the same ID is already scheduled, Android replaces it, while iOS keeps the already scheduled one and ignores the new one
+- `schedule(NotificationData)` - schedule a new notification with given data. If a notification with the same ID is already scheduled, Android replaces it, while iOS keeps the already scheduled one and ignores the new one. On iOS, `schedule()` still returns `OK` in that case, because the check runs after `schedule()` has returned (#54)
 - `cancel(id)` – cancel notification with given Id before opened/dismissed
 - `get_notification_id(default_value = -1)` – get the ID of the notification that opened the app on Android, or of the last notification that was tapped, dismissed or shown in the foreground on iOS; returns `default_value` when there is none
 - `has_post_notifications_permission()` – returns true if app has already been granted permissions to post notifications
@@ -198,7 +198,7 @@ There are 3 ways to install the `Notification Scheduler` plugin into your projec
 | `ERR_ALREADY_EXISTS`    | `32`  | Channel ID already exists                                             |
 | `ERR_INVALID_DATA`      | `30`  | Invalid notification/channel data                                     |
 | `ERR_INVALID_PARAMETER` | `31`  | Invalid parameter (e.g. iOS `schedule()` interval below 60 seconds)  |
-| `ERR_UNAUTHORIZED`      | `4`   | Missing permission (e.g. Android `schedule()` without notification permission) |
+| `ERR_UNAUTHORIZED`      | `4`   | Missing permission (e.g. Android 13+ `schedule()` without notification permission) |
 | `ERR_UNAVAILABLE`       | `2`   | Not supported on current platform                                     |
 | `ERR_UNCONFIGURED`      | `3`   | Plugin not initialized                                                |
 | `FAILED`                | `1`   | Operation failed (e.g. iOS `cancel()` with an unknown ID, or Android battery-optimizations settings that cannot be opened)             |
