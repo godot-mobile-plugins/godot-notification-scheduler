@@ -117,7 +117,7 @@ There are 3 ways to install the `Notification Scheduler` plugin into your projec
 	- `notification_dismissed`
 	- `post_notifications_permission_granted`
 	- `post_notifications_permission_denied`
-3. Initialize the plugin as early as possible, for example in an autoload's `_ready()`. On iOS, a tap that launches the app can still be missed until #49 is fixed. Until `initialize()` is called, the native plugin is not connected: methods that return an `Error` return `ERR_UNCONFIGURED`, the `has_*()` methods return `false`, and `get_notification_id()` returns its default value:
+3. Initialize the plugin as early as possible, for example in an autoload's `_ready()`. On iOS, a tap that launches the app can still be missed until [#49](https://github.com/godot-mobile-plugins/godot-notification-scheduler/issues/49) is fixed. Until `initialize()` is called, the native plugin is not connected: methods that return an `Error` return `ERR_UNCONFIGURED`, the `has_*()` methods return `false`, and `get_notification_id()` returns its default value:
 	```gdscript
 	$NotificationScheduler.initialize()
 	```
@@ -159,7 +159,7 @@ There are 3 ways to install the `Notification Scheduler` plugin into your projec
 - `initialization_completed()`: Emitted when the plugin is initialized.
 - `post_notifications_permission_granted(permission_name: String)`: Emitted when notification permission is granted to app.
 - `post_notifications_permission_denied(permission_name: String)`: Emitted when notification permission is denied to app.
-- `notification_opened(notification_data: NotificationData)`: Emitted when user taps notification. On iOS, it is also emitted when a notification arrives while the app is in the foreground; if the user then taps that notification, no signal is sent (#48).
+- `notification_opened(notification_data: NotificationData)`: Emitted when user taps notification. On iOS, it is also emitted when a notification arrives while the app is in the foreground. If the user then taps it, no signal is sent for a one-time notification, while for a repeating one the signal is normally emitted again ([#48](https://github.com/godot-mobile-plugins/godot-notification-scheduler/issues/48)).
 - `notification_dismissed(notification_data: NotificationData)`: Emitted when user dismisses notification.
 
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-notification-scheduler/main/addon/src/main/icon.png" width="16"> Android-only Signals
@@ -171,9 +171,9 @@ There are 3 ways to install the `Notification Scheduler` plugin into your projec
 <a name="methods"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-notification-scheduler/main/addon/src/main/icon.png" width="20"> Methods
-- `initialize()` - initialize plugin; call it as early as possible, for example in an autoload's `_ready()`. On iOS, a tap that launches the app can still be missed until #49 is fixed
+- `initialize()` - initialize plugin; call it as early as possible, for example in an autoload's `_ready()`. On iOS, a tap that launches the app can still be missed until [#49](https://github.com/godot-mobile-plugins/godot-notification-scheduler/issues/49) is fixed
 - `create_notification_channel(NotificationChannel)` - create a new notification channel with given data
-- `schedule(NotificationData)` - schedule a new notification with given data. If a notification with the same ID is already scheduled, Android replaces it, while iOS keeps the already scheduled one and ignores the new one. On iOS, `schedule()` still returns `OK` in that case, because the check runs after `schedule()` has returned (#54)
+- `schedule(NotificationData)` - schedule a new notification with given data. If a notification with the same ID is already scheduled, Android replaces it. On iOS, it depends on the already scheduled notification ([#54](https://github.com/godot-mobile-plugins/godot-notification-scheduler/issues/54)): a one-time notification is kept and the new one is ignored, although `schedule()` still returns `OK`, because the check runs after it has returned; a repeating notification is replaced by a new repeating one, while a new one-time notification is added alongside it
 - `cancel(id)` – cancel notification with given Id before opened/dismissed
 - `get_notification_id(default_value = -1)` – get the ID of the notification that opened the app on Android, or of the last notification that was tapped, dismissed or shown in the foreground on iOS; returns `default_value` when there is none
 - `has_post_notifications_permission()` – returns true if app has already been granted permissions to post notifications
