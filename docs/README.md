@@ -140,18 +140,22 @@ The `Multi` archive contains both versions. If you install the Android and iOS v
 	- `initialization_completed`
 	- `notification_opened`
 	- `notification_dismissed`
-	- `permission_granted`
-	- `permission_denied`
-3. Check permission:
+	- `post_notifications_permission_granted`
+	- `post_notifications_permission_denied`
+3. Initialize the plugin as early as possible, for example in an autoload's `_ready()`. On iOS, a tap that launches the app can still be missed until [#49](https://github.com/godot-mobile-plugins/godot-notification-scheduler/issues/49) is fixed. Until `initialize()` is called, the native plugin is not connected: methods that return an `Error` return `ERR_UNCONFIGURED`, the `has_*()` methods return `false`, and `get_notification_id()` returns its default value:
+	```gdscript
+	$NotificationScheduler.initialize()
+	```
+4. Check permission:
 	```gdscript
 	if not $NotificationScheduler.has_post_notifications_permission():
 		$NotificationScheduler.request_post_notifications_permission()
 	```
-4. To send user to App Info (manual enable):
+5. To send user to App Info (manual enable):
 	```gdscript
 	$NotificationScheduler.open_app_info_settings()
 	```
-5. Create a notification channel:
+6. Create a notification channel:
 	```gdscript
 	var res = $NotificationScheduler.create_notification_channel(
 		 NotificationChannel.new()
@@ -160,15 +164,15 @@ The `Multi` archive contains both versions. If you install the Android and iOS v
 			  .set_description("My channel description")
 			  .set_importance(NotificationChannel.Importance.DEFAULT))
 	```
-6. Build & schedule notification:
+7. Build & schedule notification:
 	```gdscript
-	var data = NotificationData.new()
-		 .set_id(1)
-		 .set_channel_id("my_channel_id")
-		 .set_title("My Title")
-		 .set_content("My content")
-		 .set_small_icon_name("ic_custom_icon")
-		 .set_delay(10)
+	var data = (NotificationData.new()
+		.set_id(1)
+		.set_channel_id("my_channel_id")
+		.set_title("My Title")
+		.set_content("My content")
+		.set_small_icon_name("ic_custom_icon")
+		.set_delay(10))
 
 	var res = $NotificationScheduler.schedule(data)
 	```
@@ -180,23 +184,23 @@ The `Multi` archive contains both versions. If you install the Android and iOS v
 - `initialization_completed()`: Emitted when the plugin is initialized.
 - `post_notifications_permission_granted(permission_name: String)`: Emitted when notification permission is granted to app.
 - `post_notifications_permission_denied(permission_name: String)`: Emitted when notification permission is denied to app.
-- `notification_opened(notification_data: NotificationData)`: Emitted when user taps notification.
+- `notification_opened(notification_data: NotificationData)`: Emitted when user taps notification. On iOS, it is also emitted when a notification arrives while the app is in the foreground. If the user then taps it, no signal is sent for a one-time notification, while for a repeating one the signal is normally emitted again ([#48](https://github.com/godot-mobile-plugins/godot-notification-scheduler/issues/48)).
 - `notification_dismissed(notification_data: NotificationData)`: Emitted when user dismisses notification.
 
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-notification-scheduler/main/addon/src/main/icon.png" width="16"> Android-only Signals
 - `battery_optimizations_permission_granted(permission_name: String)`: Emitted when battery optimization exemption permission is granted to app.
-- `battery_optimizations_permission_granted(permission_name: String)`: Emitted when battery optimization exemption is denied to app.
+- `battery_optimizations_permission_denied(permission_name: String)`: Emitted when battery optimization exemption is denied to app.
 - `schedule_exact_alarm_permission_granted(permission_name: String)`: Emitted when permission to schedule exact alarms is granted to app.
 - `schedule_exact_alarm_permission_denied(permission_name: String)`: Emitted when permission to schedule exact alarms is denied to app.
 
 <a name="methods"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-notification-scheduler/main/addon/src/main/icon.png" width="20"> Methods
-- `initialize()` - initialize plugin
+- `initialize()` - initialize plugin; call it as early as possible, for example in an autoload's `_ready()`. On iOS, a tap that launches the app can still be missed until [#49](https://github.com/godot-mobile-plugins/godot-notification-scheduler/issues/49) is fixed
 - `create_notification_channel(NotificationChannel)` - create a new notification channel with given data
-- `schedule(NotificationData)` - schedule a new notification with given data
+- `schedule(NotificationData)` - schedule a new notification with given data. If a notification with the same ID is already scheduled, Android replaces it. On iOS, it depends on the already scheduled notification ([#54](https://github.com/godot-mobile-plugins/godot-notification-scheduler/issues/54)): a one-time notification is kept and the new one is ignored, although `schedule()` still returns `OK`, because the check runs after it has returned; a repeating notification is replaced by a new repeating one, while a new one-time notification is added alongside it
 - `cancel(id)` – cancel notification with given Id before opened/dismissed
-- `get_notification_id()` – get ID of last opened notification
+- `get_notification_id(default_value = -1)` – get the ID of the notification that opened the app on Android, or of the last notification that was tapped, dismissed or shown in the foreground on iOS; returns `default_value` when there is none
 - `has_post_notifications_permission()` – returns true if app has already been granted permissions to post notifications
 - `request_post_notifications_permission()` – request permissions to post notifications from user
 - `open_app_info_settings()` - open the system settings screen for app
@@ -205,7 +209,7 @@ The `Multi` archive contains both versions. If you install the Android and iOS v
 - `has_battery_optimizations_permission()` – returns true if app has already been granted permissions to ignore battery optimizations
 - `request_battery_optimizations_permission()` – request permissions to ignore battery optimizations from user
 - `has_schedule_exact_alarm_permission()` – returns true if app has already been granted permission to schedule exact alarms
-- `request_schedule_exact_alarm_permission()` – request permission to schedule exact alarms rom user
+- `request_schedule_exact_alarm_permission()` – request permission to schedule exact alarms from user
 
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-notification-scheduler/main/addon/src/main/icon.png" width="16"> iOS-only Methods
 - `set_badge_count(count)` – show/hide app icon badge with count (on Android, use `NotificationData`'s `set_badge_count()` method)
@@ -214,13 +218,16 @@ The `Multi` archive contains both versions. If you install the Android and iOS v
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-notification-scheduler/main/addon/src/main/icon.png" width="20"> Error Codes
 
-| Constant              | Value | Description                             |
-|-----------------------|-------|-----------------------------------------|
-| `ERR_ALREADY_EXISTS`  | `32`  | Channel ID already exists               |
-| `ERR_INVALID_DATA`    | `30`  | Invalid notification/channel data       |
-| `ERR_UNAVAILABLE`     | `2`   | Not supported on current platform       |
-| `ERR_UNCONFIGURED`    | `3`   | Plugin not initialized                  |
-| `OK`                  | `0`   | Success                                 |
+| Constant                | Value | Description                                                           |
+|-------------------------|-------|-----------------------------------------------------------------------|
+| `ERR_ALREADY_EXISTS`    | `32`  | Channel ID already exists                                             |
+| `ERR_INVALID_DATA`      | `30`  | Invalid notification/channel data                                     |
+| `ERR_INVALID_PARAMETER` | `31`  | Invalid parameter (e.g. iOS `schedule()` interval below 60 seconds)  |
+| `ERR_UNAUTHORIZED`      | `4`   | Missing permission (e.g. Android 13+ `schedule()` without notification permission) |
+| `ERR_UNAVAILABLE`       | `2`   | Not supported on current platform                                     |
+| `ERR_UNCONFIGURED`      | `3`   | Plugin not initialized                                                |
+| `FAILED`                | `1`   | Operation failed (e.g. iOS `cancel()` with an unknown ID, or Android battery-optimizations settings that cannot be opened)             |
+| `OK`                    | `0`   | Success                                                               |
 
 <a name="classes"></a>
 
@@ -258,7 +265,7 @@ The `Multi` archive contains both versions. If you install the Android and iOS v
 	- Check app optimization settings
 	- If app settings are set to `Optimized` or `Restricted`, notifications may not be delivered when app is not running
 - **MIUI:**
-	- `request_post_notifications_permission()` may not work reliably on Xiaomi devices to fully exempt an app from **MIUI**'s custom battery management features.
+	- `request_battery_optimizations_permission()` may not work reliably on Xiaomi devices to fully exempt an app from **MIUI**'s custom battery management features.
 - **App Optimization and Exact Alarm:**
 	- The plugin will schedule an exact alarm to deliver the notification if the `SCHEDULE_EXACT_ALARM` permission has been granted, else the plugin will fall back to non-exact scheduling.
 	- Obtaining the `IGNORE_BATTERY_OPTIMIZATIONS` permission will also allow scheduling of exact alarms - additionally requesting `SCHEDULE_EXACT_ALARM` permission is not necessary.
@@ -274,7 +281,7 @@ The `Multi` archive contains both versions. If you install the Android and iOS v
 	- The image must be bundled with the exported app so it can be found via `NSBundle.mainBundle`. The easiest way to have your big pictures bundled is to place the image files inside the `res://assets/NotificationSchedulerPlugin/ios` directory of your Godot project before exporting to iOS.
 	- Apple limits image attachments to roughly 10 MB. If the image is missing or too large, it's skipped (with a warning in the logs) and the notification is still delivered without it.
 - System limits:
-	- Max repeating notifications: 64
+	- Max pending notifications: 64 in total; a single repeating notification uses all 64 pending-notification slots
 	- Min interval: 60 seconds
 - View XCode logs while running the game for troubleshooting.
 - See [Godot iOS Export Troubleshooting](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_ios.html#troubleshooting).
